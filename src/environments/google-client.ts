@@ -7,3 +7,8 @@ export const googleClientIds = {
   development: '',
   production: '',
 };
+
+export const googleSecret = {
+  development: '',
+  production: '',
+};

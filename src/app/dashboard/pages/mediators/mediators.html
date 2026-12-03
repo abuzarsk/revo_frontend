@@ -2,51 +2,52 @@
   <div *ngIf="loading" class="loading">Loading mediators…</div>
   <div *ngIf="!loading && mediatorsList.length === 0" class="empty">No mediators found.</div>
   <div *ngIf="!loading && mediatorsList.length > 0" class="table-wrap">
-    <table class="data-table data-table--wide">
+    <table class="data-table">
       <thead>
         <tr>
           <th>#</th>
           <th>Profile</th>
+          <th>Name</th>
           <th>Alias</th>
           <th>Size</th>
           <th>Group link</th>
           <th>Slots / month</th>
           <th>Description</th>
-          <th>Name</th>
           <th>Email</th>
           <th>Phone</th>
-          <th>Default role</th>
-          <th>Created source</th>
-          <th>User created on</th>
-          <th>Updated on</th>
-          <th>Created on</th>
         </tr>
       </thead>
       <tbody>
         <tr *ngFor="let row of mediatorsList; let i = index">
           <td>{{ i + 1 }}</td>
           <td class="cell-logo">
-            <img *ngIf="getLogoUrl(row.profile_pic)" [src]="getLogoUrl(row.profile_pic)" alt="Profile" class="logo-img" />
-            <span *ngIf="!getLogoUrl(row.profile_pic)">—</span>
+            <div class="logo-avatar">
+              <img
+                *ngIf="getLogoUrl(row.profile_pic) as logoUrl"
+                [src]="logoUrl"
+                alt=""
+                class="logo-img"
+                (error)="onLogoError($event)"
+              />
+              <span class="logo-fallback" [hidden]="!!getLogoUrl(row.profile_pic)">{{ mediatorInitials(row) }}</span>
+            </div>
+          </td>
+          <td>
+            <a *ngIf="mediatorDetailLink(row) as link" class="mediator-name-link" [routerLink]="link">
+              {{ mediatorDisplayName(row) }}
+            </a>
+            <span *ngIf="!mediatorDetailLink(row)">{{ mediatorDisplayName(row) }}</span>
           </td>
           <td>{{ row.alias ?? '—' }}</td>
-          <td>{{ row.size ?? '—' }}</td>
+          <td>{{ row.size ?? row.company_size ?? '—' }}</td>
           <td class="cell-link">
-            <a *ngIf="row.group_link" [href]="row.group_link" target="_blank" rel="noopener">
-                {{ row.group_link }}
-            </a>
+            <a *ngIf="row.group_link" [href]="row.group_link" target="_blank" rel="noopener">Link</a>
             <span *ngIf="!row.group_link">—</span>
           </td>
           <td>{{ row.slot_in_a_month ?? '—' }}</td>
-          <td>{{ row.description ?? '—' }}</td>
-          <td>{{ row.user?.revo_user_name ?? '—' }}</td>
+          <td>{{ row.description || '—' }}</td>
           <td>{{ row.user?.revo_user_email ?? '—' }}</td>
           <td>{{ row.user?.revo_user_phone ?? '—' }}</td>
-          <td>{{ row.user?.revo_user_default_role ?? '—' }}</td>
-          <td>{{ row.user?.revo_user_created_source ?? '—' }}</td>
-          <td>{{ row.user?.created_on ?? '—' }}</td>
-          <td>{{ row.updated_on ?? '—' }}</td>
-          <td>{{ row.created_on ?? '—' }}</td>
         </tr>
       </tbody>
     </table>

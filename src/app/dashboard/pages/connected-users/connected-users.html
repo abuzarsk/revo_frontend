@@ -1,0 +1,125 @@
+<div class="cu-page">
+  <header class="cu-intro">
+    <p class="cu-crumbs">
+      <span>Workspace</span>
+      <i class="fa fa-angle-right" aria-hidden="true"></i>
+      <span class="is-current">Connected Users</span>
+    </p>
+    <div class="cu-heading">
+      <div class="cu-heading__text">
+        <h1>Connected Users</h1>
+        <p>
+          Users connected to this {{ roleLabel }}. Blocked users cannot submit on your products.
+        </p>
+      </div>
+      <span class="cu-count" *ngIf="!loading" title="Users in this list">
+        {{ users.length }}
+      </span>
+    </div>
+  </header>
+
+  <section class="cu-panel">
+    <div class="cu-toolbar">
+      <div class="cu-filters" role="tablist" aria-label="User status">
+        <button
+          type="button"
+          class="cu-chip"
+          [class.is-active]="filter === 'connected'"
+          (click)="setFilter('connected')"
+        >
+          Connected
+        </button>
+        <button
+          type="button"
+          class="cu-chip"
+          [class.is-active]="filter === 'blocked'"
+          (click)="setFilter('blocked')"
+        >
+          Blocked
+        </button>
+      </div>
+
+      <label class="cu-search">
+        <i class="fa fa-search" aria-hidden="true"></i>
+        <input
+          type="search"
+          placeholder="Search name, email, or phone"
+          [(ngModel)]="query"
+        />
+      </label>
+    </div>
+
+    <p class="cu-state" *ngIf="loading">Loading users…</p>
+    <p class="cu-state cu-state--error" *ngIf="!loading && error">{{ error }}</p>
+
+    <div class="cu-empty" *ngIf="!loading && !error && !visibleUsers.length">
+      <span class="cu-empty__icon" aria-hidden="true">
+        <i class="fa" [class.fa-users]="!isBlockedView" [class.fa-ban]="isBlockedView"></i>
+      </span>
+      <h2>{{ isBlockedView ? 'No blocked users' : 'No connected users yet' }}</h2>
+      <p>
+        {{
+          isBlockedView
+            ? 'Blocked members will appear here.'
+            : 'When users connect to your workspace, they will show up in this list.'
+        }}
+      </p>
+    </div>
+
+    <div class="cu-list" *ngIf="!loading && visibleUsers.length">
+      <article class="cu-card" *ngFor="let user of visibleUsers; let i = index">
+        <div class="cu-avatar" [attr.data-tone]="i % 4">{{ initials(user) }}</div>
+
+        <div class="cu-copy">
+          <div class="cu-copy__top">
+            <h2>{{ user.revo_user_name || 'User' }}</h2>
+            <span class="cu-pill" [class.cu-pill--blocked]="isBlockedView">
+              {{ isBlockedView ? 'Blocked' : 'Connected' }}
+            </span>
+          </div>
+          <p class="cu-email">{{ user.revo_user_email || '—' }}</p>
+          <div class="cu-meta">
+            <span *ngIf="user.revo_user_phone">{{ user.revo_user_phone }}</span>
+            <span *ngIf="!isBlockedView && user.created_on">
+              Connected {{ user.created_on | date: 'd MMM y' }}
+            </span>
+            <span *ngIf="isBlockedView && user.updated_on">
+              Blocked {{ user.updated_on | date: 'd MMM y' }}
+            </span>
+            <span *ngIf="isBlockedView && user.note" class="cu-note" [title]="user.note">
+              {{ user.note }}
+            </span>
+          </div>
+        </div>
+
+        <div class="cu-actions">
+          <a
+            *ngIf="userDetailLink(user) as link"
+            class="cu-btn cu-btn--view"
+            [routerLink]="link"
+          >
+            View
+          </a>
+          <button
+            *ngIf="!isBlockedView"
+            type="button"
+            class="cu-btn cu-btn--block"
+            [disabled]="actionBusyId === user.revo_user_id"
+            (click)="blockUser(user)"
+          >
+            {{ actionBusyId === user.revo_user_id ? 'Blocking…' : 'Block' }}
+          </button>
+          <button
+            *ngIf="isBlockedView"
+            type="button"
+            class="cu-btn cu-btn--unblock"
+            [disabled]="actionBusyId === user.revo_user_id"
+            (click)="unblockUser(user)"
+          >
+            {{ actionBusyId === user.revo_user_id ? 'Unblocking…' : 'Unblock' }}
+          </button>
+        </div>
+      </article>
+    </div>
+  </section>
+</div>

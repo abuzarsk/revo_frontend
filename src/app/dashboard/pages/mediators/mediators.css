@@ -30,6 +30,16 @@
   min-width: 1400px;
 }
 
+.mediator-name-link {
+  color: #4338ca;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mediator-name-link:hover {
+  text-decoration: underline;
+}
+
 .data-table .cell-link a {
   color: #6d4aff;
   text-decoration: none;
@@ -39,11 +49,29 @@
   text-decoration: underline;
 }
 
+.cell-logo .logo-avatar {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #eef2ff;
+  display: grid;
+  place-items: center;
+}
+
 .cell-logo .logo-img {
   display: block;
-  max-width: 48px;
-  max-height: 48px;
-  object-fit: contain;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+}
+
+.cell-logo .logo-fallback {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4338ca;
+  letter-spacing: 0.02em;
 }
 
 .data-table th,

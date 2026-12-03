@@ -1,4 +1,4 @@
-import { Component, inject, Input } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DragDropModule, CdkDragDrop } from '@angular/cdk/drag-drop';
 import { FormBuilderService } from './form-builder.service';
@@ -561,6 +561,7 @@ import { FormsModule } from '@angular/forms';
 })
 export class FormCanvasComponent {
   private fb = inject(FormBuilderService);
+  private cdr = inject(ChangeDetectorRef);
 
   formDef$ = this.fb.formDef$;
   selectedId$ = this.fb.selectedElementId$;
@@ -623,6 +624,8 @@ export class FormCanvasComponent {
     try {
       this.fb.loadFromJson(jsonString);
       console.log('Form loaded successfully');
+      // Zoneless: force a view pass so the canvas shows saved fields immediately.
+      setTimeout(() => this.cdr.detectChanges());
     } catch (error) {
       console.error('Error loading form from JSON:', error);
     }

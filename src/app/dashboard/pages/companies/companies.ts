@@ -1,19 +1,21 @@
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Apiservice } from '../../../../services/apiservice';
-import { getTokenFromLocalStorage, STORAGE_KEYS, STATUS_LABELS, ENTITY_TYPE_IDS } from '../../../../constants';
+import { getTokenFromLocalStorage, STORAGE_KEYS, STATUS_LABELS, ENTITY_TYPE_IDS, ROUTES } from '../../../../constants';
 import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-companies',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './companies.html',
   styleUrl: './companies.css',
 })
 export class Companies {
 
   readonly imageBaseUrl = environment.imageBaseUrl;
+  readonly companiesRoute = ROUTES.COMPANIES;
 
   token: any;
   role: any;
@@ -86,12 +88,41 @@ export class Companies {
     return STATUS_LABELS[status] ?? String(status);
   }
 
-  /** Logo URL: use as-is if absolute, else prepend imageBaseUrl */
+  /** Logo URL: use as-is if absolute, else prepend imageBaseUrl/companies */
   getLogoUrl(logo: string | null | undefined): string | null {
-    if (!logo) return null;
-    if (logo.startsWith('http://') || logo.startsWith('https://')) return logo;
+    if (logo == null) return null;
+    let path = String(logo).trim();
+    if (!path || path === 'null' || path === 'undefined') return null;
+    if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+      return path;
+    }
+    path = path.replace(/^\/+/, '');
+    if (path.startsWith('uploads/')) {
+      path = path.slice('uploads/'.length);
+    }
+    if (path.startsWith('companies/')) {
+      path = path.slice('companies/'.length);
+    }
     const base = this.imageBaseUrl.endsWith('/') ? this.imageBaseUrl : this.imageBaseUrl + '/';
-    return base +'companies/'+ (logo.startsWith('/') ? logo.slice(1) : logo);
+    return `${base}companies/${path}`;
+  }
+
+  /** Company payload on a role-request row may be an object or a one-item array. */
+  requestCompany(row: any): any | null {
+    const company = row?.company;
+    if (!company) return null;
+    return Array.isArray(company) ? company[0] ?? null : company;
+  }
+
+  onLogoError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img) {
+      img.style.display = 'none';
+      const fallback = img.nextElementSibling as HTMLElement | null;
+      if (fallback) {
+        fallback.hidden = false;
+      }
+    }
   }
 
   getCompanies(token: any): void {
@@ -316,6 +347,23 @@ export class Companies {
 
   companyName(company: any): string {
     return company?.company_alias || company?.alias || '—';
+  }
+
+  companyId(row: any): string | null {
+    const id = Number(row?.company_id ?? row?.company ?? row?.id ?? 0);
+    if (!Number.isFinite(id) || id <= 0) {
+      return null;
+    }
+    return String(id);
+  }
+
+  companyDetailLink(row: any): string[] | null {
+    const id = this.companyId(row);
+    return id ? ['/', this.companiesRoute, id] : null;
+  }
+
+  companyDisplayName(row: any): string {
+    return row?.name || row?.company_name || row?.user?.revo_user_name || '—';
   }
 
   companyInitials(company: any): string {

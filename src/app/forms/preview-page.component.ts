@@ -196,10 +196,19 @@ export class PreviewPageComponent implements OnInit {
             errors.push('Please enter numbers only');
           }
         } else if (element.validation.pattern === 'text') {
-          // Text validation - only allow alphabets (letters), no numbers, no special characters
-          const lettersOnlyPattern = /^[a-zA-Z\s]+$/;
-          if (!lettersOnlyPattern.test(stringValue)) {
-            errors.push('Text field only allows alphabets (letters), no numbers or special characters');
+          const id = String(element.id || '').toLowerCase();
+          const label = String(element.label || '').trim().toLowerCase();
+          const isOrderId =
+            id === 'fixed_order_id' ||
+            id === 'order_id' ||
+            label.includes('order id');
+          if (!isOrderId) {
+            const lettersOnlyPattern = /^[a-zA-Z\s]+$/;
+            if (!lettersOnlyPattern.test(stringValue)) {
+              errors.push(
+                'Text field only allows alphabets (letters), no numbers or special characters',
+              );
+            }
           }
         } else {
           regex = new RegExp(element.validation.pattern);

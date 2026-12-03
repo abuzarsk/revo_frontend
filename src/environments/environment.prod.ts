@@ -1,3 +1,4 @@
+import { googleClientIds,googleSecret } from './google-client';
 export const environment = {
   production: true,
   /**
@@ -8,8 +9,11 @@ export const environment = {
   imageBaseUrl: 'https://revo.pinnaci.com/apis/public/uploads/',
   appUrl: 'https://revo.pinnaci.com',
 
-  googleClientId: '',
-  googleSecret: '',
+//  googleClientId: '',
+//  googleSecret: '',
+  googleClientId: googleClientIds.production,
+  googleSecret: googleSecret.production,
+
 
   /**
    * Centralized list of REST endpoints that the UI can reference.
@@ -28,6 +32,8 @@ export const environment = {
     companyrequests: 'admin/companyrequests',
     mediators: 'admin/mediators',
     users: 'admin/users',
+    adminAnalytics: 'admin/analytics',
+    adminCompanyDetail: 'admin/companies',
     verifycompany: '/admin/companies/verify',
     pausecompany: '/admin/companies/pause',
     cancelcompany: '/admin/companies/cancel',

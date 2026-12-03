@@ -455,12 +455,20 @@ export class OrderHistory implements OnInit {
   }
 
   canRequestRefund(order: OrderHistoryRow): boolean {
-    return order.statusLabel.toLowerCase() === 'submitted'
-      ? this.isUserRole && order.refundSubmissionCount === 0
-      : false;
+    if (!this.isUserRole) {
+      return false;
+    }
+    // First refund, or re-apply after rejection (accept_status = 2).
+    if (order.refundSubmissionCount === 0) {
+      return true;
+    }
+    return order.refundAcceptStatus === 2;
   }
 
   canViewRefund(order: OrderHistoryRow): boolean {
+    if (this.canRequestRefund(order) && order.refundAcceptStatus === 2) {
+      return false;
+    }
     return order.refundSubmissionCount > 0;
   }
 
@@ -630,16 +638,25 @@ export class OrderHistory implements OnInit {
     const submission = this.resolveFormSubmissionPayload(raw, record);
     const refundSubmission = this.resolveRefundSubmissionPayload(raw, record);
 
-    const refundSubmissionCount = this.readNumber(
-      record['refund_submission_count'] ?? record['refundSubmissionCount'],
-      0
+    let refundAcceptStatus = this.readNullableNumber(
+      record['refund_accept_status'] ??
+        refundSubmission['accept_status'] ??
+        (raw['refund_submission'] as Record<string, unknown> | undefined)?.[
+          'accept_status'
+        ],
     );
-    const refundAcceptStatus = this.readNullableNumber(record['refund_accept_status']);
-
-    console.log(record);
-    if(record['refund_image_url']){
-      console.log(record['refund_image_url']);
+    let refundSubmissionCount = this.readNumber(
+      record['refund_submission_count'] ?? record['refundSubmissionCount'],
+      0,
+    );
+    const hasRefundPayload =
+      refundAcceptStatus != null ||
+      Object.keys(refundSubmission).length > 0 ||
+      !!(raw['refund_submission'] && typeof raw['refund_submission'] === 'object');
+    if (refundSubmissionCount <= 0 && hasRefundPayload) {
+      refundSubmissionCount = 1;
     }
+
     return {
       raw,
       id: this.readId(record['id'] ?? record['submission_id'] ?? record['order_id']),

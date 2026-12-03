@@ -44,6 +44,9 @@ export const ROUTES = {
   REFUNDS: 'refunds',
   CAMPAIGNS: 'campaigns',
   ANALYTICS: 'analytics',
+  PARTNER_ANALYTICS: 'partner-analytics',
+  COMPANY_PROFILE: 'company-profile',
+  CONNECTED_USERS: 'connected-users',
 } as const;
 
 /**
@@ -75,6 +78,8 @@ export const MENU_KEYS = {
   REFUNDS: 'refunds',
   CAMPAIGNS: 'campaigns',
   ANALYTICS: 'analytics',
+  CONNECTED_USERS: 'connected-users',
+  COMPANY_PROFILE: 'company-profile',
 } as const;
 
 /**
@@ -333,9 +338,15 @@ export const ADMIN_SIDEBAR_MENU = [
     icon: 'business',
   },
   {
+    key: MENU_KEYS.COMPANY_PROFILE,
+    label: 'Company Profile',
+    route: ROUTES.COMPANY_PROFILE,
+    icon: 'business',
+  },
+  {
     key: MENU_KEYS.MEDIATORS,
     label: 'Mediators',
-    route: ROUTES.MEDIATORS, // Update this route if there is a dedicated mediators route
+    route: ROUTES.MEDIATORS,
     icon: 'supervised_user_circle',
   },
   {
@@ -343,6 +354,12 @@ export const ADMIN_SIDEBAR_MENU = [
     label: 'Users',
     route: ROUTES.USERS,
     icon: 'group',
+  },
+  {
+    key: MENU_KEYS.ANALYTICS,
+    label: 'Analytics',
+    route: ROUTES.ANALYTICS_REPORTS,
+    icon: 'analytics',
   },
 ];
 
@@ -385,6 +402,12 @@ export const COMPANY_SIDEBAR_MENU = [
     icon: 'supervised_user_circle',
   },
   {
+    key: MENU_KEYS.CONNECTED_USERS,
+    label: 'Connected Users',
+    route: ROUTES.CONNECTED_USERS,
+    icon: 'group',
+  },
+  {
     key: MENU_KEYS.CAMPAIGNS,
     label: 'Campaigns',
     route: ROUTES.CAMPAIGNS,
@@ -395,6 +418,12 @@ export const COMPANY_SIDEBAR_MENU = [
     label: 'Analytics',
     route: ROUTES.ANALYTICS,
     icon: 'analytics',
+  },
+  {
+    key: MENU_KEYS.COMPANY_PROFILE,
+    label: 'Company Profile',
+    route: ROUTES.COMPANY_PROFILE,
+    icon: 'business',
   },
 ];
 
@@ -418,7 +447,19 @@ export const MEDIATOR_SIDEBAR_MENU = [
     label: 'Products',
     route: ROUTES.PRODUCTS,
     icon: 'product',
-  }
+  },
+  {
+    key: MENU_KEYS.CONNECTED_USERS,
+    label: 'Connected Users',
+    route: ROUTES.CONNECTED_USERS,
+    icon: 'group',
+  },
+  {
+    key: MENU_KEYS.ANALYTICS,
+    label: 'Analytics',
+    route: ROUTES.PARTNER_ANALYTICS,
+    icon: 'analytics',
+  },
 ];
 
 export const USER_SIDEBAR_MENU = [

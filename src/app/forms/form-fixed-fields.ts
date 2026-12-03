@@ -7,6 +7,7 @@ export const FIXED_FORM_FIELD_IDS = {
   ORDER_AMOUNT: 'fixed_order_amount',
   REVIEWER_NAME: 'fixed_reviewer_name',
   DEAL_TYPE: 'fixed_deal_type',
+  /** @deprecated Less comes from company/mediator promote, not the form. */
   LESS: 'fixed_less',
 } as const;
 
@@ -39,8 +40,14 @@ function isOrderAmountLabel(label: string | undefined): boolean {
   return normalized.includes('order amt') || normalized.includes('order amount');
 }
 
-function isLessLabel(label: string | undefined): boolean {
-  return normalizeLabel(label) === 'less';
+export function isLessFormElement(el: FormElement): boolean {
+  if (!el) {
+    return false;
+  }
+  if (el.id === FIXED_FORM_FIELD_IDS.LESS || el.id === 'less') {
+    return true;
+  }
+  return normalizeLabel(el.label) === 'less';
 }
 
 export function createDefaultFixedElements(): FormElement[] {
@@ -80,6 +87,7 @@ export function createDefaultFixedElements(): FormElement[] {
       fixed: true,
       helperText: '',
       styles: { ...baseStyles },
+      // Allow letters, numbers, and special characters.
       validation: {},
       logic: {},
     },
@@ -120,18 +128,6 @@ export function createDefaultFixedElements(): FormElement[] {
       logic: {},
       options: ['Cashback', 'Review', 'Other'],
     } as OptionsElement,
-    {
-      id: FIXED_FORM_FIELD_IDS.LESS,
-      type: 'text',
-      label: 'Less',
-      placeholder: 'Enter less',
-      required: true,
-      fixed: true,
-      helperText: '',
-      styles: { ...baseStyles },
-      validation: {},
-      logic: {},
-    },
   ];
 }
 
@@ -189,29 +185,27 @@ function findLegacyMatch(
     );
   }
 
-  if (def.id === FIXED_FORM_FIELD_IDS.LESS) {
-    return available.find(
-      (el) =>
-        (el.type === 'text' || el.type === 'number') && isLessLabel(el.label)
-    );
-  }
-
   return available.find((el) => normalizeLabel(el.label) === normalizeLabel(def.label));
 }
 
 /**
  * Ensure product forms include the mandatory fixed fields.
- * Extra custom fields are kept; email fields are removed.
+ * Extra custom fields are kept; email and Less fields are removed
+ * (Less is defined on company/mediator promote).
  */
 export function ensureFixedFormElements(
   elements: FormElement[],
   useFixedFields: boolean
 ): FormElement[] {
+  const withoutRemoved = elements.filter(
+    (el) => el.type !== 'email' && !isLessFormElement(el)
+  );
+
   if (!useFixedFields) {
-    return elements.filter((el) => el.type !== 'email');
+    return withoutRemoved;
   }
 
-  const source = elements.filter((el) => el.type !== 'email');
+  const source = withoutRemoved;
   const defaults = createDefaultFixedElements();
   const usedIds = new Set<string>();
 
@@ -223,6 +217,23 @@ export function ensureFixedFormElements(
 
     usedIds.add(existing.id);
 
+    const existingOptions =
+      def.type === 'dropdown'
+        ? (existing as OptionsElement).options
+        : undefined;
+    const defaultOptions =
+      def.type === 'dropdown'
+        ? (def as OptionsElement).options
+        : undefined;
+
+    const mergedValidation =
+      def.id === FIXED_FORM_FIELD_IDS.ORDER_ID
+        ? {}
+        : {
+            ...(def.validation || {}),
+            ...(existing.validation || {}),
+          };
+
     return {
       ...def,
       ...existing,
@@ -232,9 +243,12 @@ export function ensureFixedFormElements(
       required: def.required,
       fixed: true,
       placeholder: def.placeholder ?? existing.placeholder,
+      validation: mergedValidation,
       options:
         def.type === 'dropdown'
-          ? (def as OptionsElement).options
+          ? existingOptions?.length
+            ? existingOptions
+            : defaultOptions
           : undefined,
     } as FormElement;
   });

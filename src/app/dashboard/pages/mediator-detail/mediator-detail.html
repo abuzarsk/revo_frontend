@@ -1,0 +1,136 @@
+<div class="md-page">
+  <header class="md-intro">
+    <div>
+      <p class="md-crumbs">
+        <a [routerLink]="mediatorsRoute">Mediators</a>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <span class="is-current">Detail</span>
+      </p>
+      <h1>{{ mediator?.name || mediator?.alias || 'Mediator detail' }}</h1>
+      <p class="md-lede">Connected users and product promotion status in {{ workspaceLabel() }}</p>
+    </div>
+    <a class="md-back" [routerLink]="mediatorsRoute">
+      <i class="fa fa-arrow-left" aria-hidden="true"></i>
+      Back to mediators
+    </a>
+  </header>
+
+  <p class="md-state" *ngIf="loading">Loading mediator detail…</p>
+  <p class="md-state md-state--error" *ngIf="!loading && error">{{ error }}</p>
+
+  <ng-container *ngIf="!loading && !error && mediator">
+    <section class="md-hero" aria-label="Mediator profile">
+      <div class="md-hero__logo">
+        <img *ngIf="logoUrl" [src]="logoUrl" [alt]="(mediator.name || mediator.alias || 'Mediator') + ' profile'" />
+        <span *ngIf="!logoUrl">{{ (mediator.alias || mediator.name || 'M').toString().charAt(0).toUpperCase() }}</span>
+      </div>
+      <div class="md-hero__copy">
+        <div class="md-hero__title">
+          <h2>{{ mediator.name || mediator.alias || 'Mediator' }}</h2>
+        </div>
+        <p *ngIf="mediator.description">{{ mediator.description }}</p>
+        <dl class="md-meta">
+          <div>
+            <dt>Alias</dt>
+            <dd>{{ mediator.alias || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Owner</dt>
+            <dd>{{ mediator.user?.revo_user_name || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Email</dt>
+            <dd>{{ mediator.user?.revo_user_email || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Phone</dt>
+            <dd>{{ mediator.user?.revo_user_phone || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Size</dt>
+            <dd>{{ mediator.size || mediator.company_size || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Slots / month</dt>
+            <dd>{{ mediator.slot_in_a_month || '—' }}</dd>
+          </div>
+          <div *ngIf="mediator.group_link">
+            <dt>Group</dt>
+            <dd>
+              <a [href]="mediator.group_link" target="_blank" rel="noopener">Open link</a>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="md-stats" aria-label="Mediator summary">
+      <a class="md-stat md-stat--link" [routerLink]="mediatorUsersLink">
+        <span>Connected users</span>
+        <strong>{{ formatCount(summary.connected_users) }}</strong>
+      </a>
+      <a class="md-stat md-stat--link" [routerLink]="mediatorUsersLink" [queryParams]="{ status: 'blocked' }">
+        <span>Blocked users</span>
+        <strong>{{ formatCount(summary.blocked_users) }}</strong>
+      </a>
+      <article class="md-stat">
+        <span>Companies</span>
+        <strong>{{ formatCount(summary.companies_connected) }}</strong>
+      </article>
+      <a class="md-stat md-stat--link" [routerLink]="mediatorProductsLink">
+        <span>Products</span>
+        <strong>{{ formatCount(summary.products_total) }}</strong>
+      </a>
+      <a class="md-stat md-stat--link" [routerLink]="mediatorProductsLink" [queryParams]="{ promotion: 'promoted' }">
+        <span>Promoted</span>
+        <strong>{{ formatCount(summary.products_promoted) }}</strong>
+      </a>
+      <a class="md-stat md-stat--link" [routerLink]="mediatorProductsLink" [queryParams]="{ promotion: 'not_promoted' }">
+        <span>Not promoted</span>
+        <strong>{{ formatCount(summary.products_not_promoted) }}</strong>
+      </a>
+      <a class="md-stat md-stat--link" [routerLink]="mediatorProductsLink" [queryParams]="{ promotion: 'demoted' }">
+        <span>Demoted</span>
+        <strong>{{ formatCount(summary.products_demoted) }}</strong>
+      </a>
+    </section>
+
+    <section class="md-panel">
+      <div class="md-panel__head">
+        <div>
+          <h2>Connected users</h2>
+          <p>
+            {{ formatCount(summary.connected_users) }} connected,
+            {{ formatCount(summary.blocked_users) }} blocked
+          </p>
+        </div>
+        <a class="md-link-btn" [routerLink]="mediatorUsersLink">
+          View all users
+          <i class="fa fa-arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+      <p class="md-empty">
+        Open the users page to browse with pagination and search by name.
+      </p>
+    </section>
+
+    <section class="md-panel">
+      <div class="md-panel__head">
+        <div>
+          <h2>Products</h2>
+          <p>
+            {{ formatCount(summary.products_total) }} products ·
+            {{ formatCount(summary.products_promoted) }} promoted
+          </p>
+        </div>
+        <a class="md-link-btn" [routerLink]="mediatorProductsLink">
+          View all products
+          <i class="fa fa-arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+      <p class="md-empty">
+        Open the products page for promotion filters, search, and submission counts.
+      </p>
+    </section>
+  </ng-container>
+</div>

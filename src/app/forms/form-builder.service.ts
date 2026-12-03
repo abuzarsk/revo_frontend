@@ -168,7 +168,7 @@ export class FormBuilderService {
     }
   }
 
-  loadFromJson(json: string) {
+  loadFromJson(json: string, options?: { persist?: boolean }) {
     try {
       const parsed = JSON.parse(json) as FormDefinition;
       if (!parsed || !Array.isArray(parsed.elements)) {
@@ -179,8 +179,10 @@ export class FormBuilderService {
       this._formDef.next(normalized);
       this._selectedElementId.next(null);
 
-      // Persist when fixed fields were injected / normalized
+      // Persist when fixed fields were injected / normalized (builder only).
+      const shouldPersist = options?.persist !== false;
       if (
+        shouldPersist &&
         this.usesFixedFields() &&
         before !== JSON.stringify(normalized.elements)
       ) {
@@ -188,10 +190,20 @@ export class FormBuilderService {
       }
     } catch (e) {
       // eslint-disable-next-line no-console
-      //console.error('Failed to parse form JSON', e);
-      // Simple feedback; in real app, use a toast service
-      //alert('Invalid JSON');
+      console.error('Failed to parse form JSON', e);
     }
+  }
+
+  /** Clear builder session state so fill/preview pages do not inherit it. */
+  resetSessionState(): void {
+    this.productId = null;
+    this.formId = null;
+    this.formType = null;
+    this._formDef.next({
+      title: 'Untitled Form',
+      elements: [],
+    });
+    this._selectedElementId.next(null);
   }
 
   exportToJson(): string {

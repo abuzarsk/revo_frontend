@@ -1,0 +1,105 @@
+<div class="cu-admin-page">
+  <header class="cu-admin-intro">
+    <div>
+      <p class="cu-admin-crumbs">
+        <a [routerLink]="companiesRoute">Companies</a>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <a [routerLink]="companyDetailLink">{{ companyName || 'Company' }}</a>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <span class="is-current">Users</span>
+      </p>
+      <h1>Connected users</h1>
+      <p class="cu-admin-lede">
+        Users linked to {{ companyName || 'this company' }} in {{ workspaceLabel() }}
+      </p>
+    </div>
+    <a class="cu-admin-back" [routerLink]="companyDetailLink">
+      <i class="fa fa-arrow-left" aria-hidden="true"></i>
+      Back to company
+    </a>
+  </header>
+
+  <div class="cu-admin-pills" role="group" aria-label="User status">
+    <button
+      type="button"
+      class="cu-admin-pill"
+      [class.is-active]="filter === 'connected'"
+      (click)="setFilter('connected')"
+    >
+      Connected ({{ formatCount(connectedCount) }})
+    </button>
+    <button
+      type="button"
+      class="cu-admin-pill"
+      [class.is-active]="filter === 'blocked'"
+      (click)="setFilter('blocked')"
+    >
+      Blocked ({{ formatCount(blockedCount) }})
+    </button>
+  </div>
+
+  <form class="cu-admin-search" (ngSubmit)="submitSearch()">
+    <i class="fa fa-search" aria-hidden="true"></i>
+    <input
+      type="search"
+      name="search"
+      placeholder="Search by name"
+      [(ngModel)]="search"
+      (ngModelChange)="onSearchChange()"
+      aria-label="Search users by name"
+    />
+    <button type="button" class="cu-admin-clear" *ngIf="search" (click)="clearSearch()">Clear</button>
+    <button type="submit" class="cu-admin-go">Search</button>
+  </form>
+
+  <p class="cu-admin-state" *ngIf="loading">Loading users…</p>
+  <p class="cu-admin-state cu-admin-state--error" *ngIf="!loading && error">{{ error }}</p>
+  <p class="cu-admin-state" *ngIf="!loading && !error && !users.length">
+    {{ isBlockedView ? 'No blocked users.' : 'No connected users found.' }}
+  </p>
+
+  <ng-container *ngIf="!loading && !error && users.length">
+    <div class="cu-admin-table-wrap">
+      <table class="cu-admin-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Status</th>
+            <th>Since</th>
+            <th *ngIf="isBlockedView">Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let user of users">
+            <td><strong>{{ user.revo_user_name || '—' }}</strong></td>
+            <td>{{ user.revo_user_email || '—' }}</td>
+            <td>{{ user.revo_user_phone || '—' }}</td>
+            <td>
+              <span class="cu-admin-chip" [class.cu-admin-chip--muted]="isBlockedView">
+                {{ isBlockedView ? 'Blocked' : 'Connected' }}
+              </span>
+            </td>
+            <td>
+              <ng-container *ngIf="(isBlockedView ? user.updated_on : user.created_on) as since; else noSince">
+                {{ since | date: 'd MMM y' }}
+              </ng-container>
+              <ng-template #noSince>—</ng-template>
+            </td>
+            <td *ngIf="isBlockedView">{{ user.note || '—' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cu-admin-pager" *ngIf="total > 0">
+      <span>Showing {{ rangeFrom }}–{{ rangeTo }} of {{ formatCount(total) }}</span>
+      <div class="cu-admin-pager__controls">
+        <button type="button" [disabled]="page <= 1" (click)="goToPage(page - 1)">Previous</button>
+        <span>Page {{ page }} of {{ lastPage }}</span>
+        <button type="button" [disabled]="page >= lastPage" (click)="goToPage(page + 1)">Next</button>
+      </div>
+    </div>
+  </ng-container>
+</div>

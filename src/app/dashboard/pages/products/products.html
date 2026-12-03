@@ -175,11 +175,20 @@
         <img *ngIf="p.photo" [src]="imageBaseUrl + 'products/' + p.photo" [alt]="p.name" />
         <i *ngIf="!p.photo" class="fa fa-cube" aria-hidden="true"></i>
       </div>
-      <i class="fa fa-heart pcard__heart" aria-hidden="true"></i>
     </div>
 
     <h2 class="pcard__name">{{ p.name }}</h2>
     <p class="pcard__meta">{{ productSubtitle(p) }}</p>
+    <a
+      *ngIf="p.product_link"
+      class="pcard__link"
+      [href]="p.product_link"
+      target="_blank"
+      rel="noopener"
+      (click)="$event.stopPropagation()"
+    >
+      Open product link
+    </a>
     <p class="pcard__desc" *ngIf="p.description">{{ p.description }}</p>
 
     <div class="pcard__stats">
@@ -202,7 +211,19 @@
       Multiple submissions allowed (max {{ p.max_submission_by_one || '∞' }})
     </p>
     <p class="pcard__note" *ngIf="kind === 'company'">{{ companyPromotionLabel(p.status) }}</p>
-    <p class="pcard__note" *ngIf="kind === 'mediator'">{{ p.promote_status == 1 ? 'Promoted' : 'Not promoted' }}</p>
+    <p class="pcard__note" *ngIf="kind === 'mediator'">{{ mediatorPromotionLabel(p.promote_status) }}</p>
+    <p class="pcard__note pcard__note--promoted" *ngIf="kind === 'user'">
+      Promoted by {{ promoterLabel(p) || '—' }}
+      <span *ngIf="promoterTypeLabel(p)"> · {{ promoterTypeLabel(p) }}</span>
+    </p>
+    <div class="pcard__less-row" *ngIf="productLessLabel(p) || (kind === 'mediator' && companyLessLabel(p))">
+      <p class="pcard__less" *ngIf="productLessLabel(p)">
+        {{ kind === 'mediator' ? 'Your less' : 'Less' }}: {{ productLessLabel(p) }}
+      </p>
+      <p class="pcard__less pcard__less--company" *ngIf="kind === 'mediator' && companyLessLabel(p)">
+        Company less: {{ companyLessLabel(p) }}
+      </p>
+    </div>
 
     <div class="pcard__actions" (click)="$event.stopPropagation()">
       <ng-container *ngIf="kind === 'company'">
@@ -245,20 +266,22 @@
           <i class="fa fa-level-down" aria-hidden="true"></i>
           <span class="pcard__tip">Demote</span>
         </button>
-        <button type="button" class="pcard__action" *ngIf="p.submission_count > 0" aria-label="View submissions" (click)="viewSubmissions(p)">
-          <i class="fa fa-eye" aria-hidden="true"></i>
+        <button
+          type="button"
+          class="pcard__action"
+          *ngIf="p.submission_count > 0 || p.promote_id"
+          aria-label="View submissions"
+          (click)="viewSubmissions(p)"
+        >
+          <i class="fa fa-list-alt" aria-hidden="true"></i>
           <span class="pcard__tip">View submissions</span>
         </button>
       </ng-container>
 
       <ng-container *ngIf="kind === 'user'">
-        <button type="button" class="pcard__action" *ngIf="p.max_submission_by_one > 0 && p.max_submission_by_one > p.submission_count" aria-label="Form" (click)="form(p)">
+        <button type="button" class="pcard__action" *ngIf="canOpenUserForm(p)" aria-label="Form" (click)="form(p)">
           <i class="fa fa-file-text-o" aria-hidden="true"></i>
           <span class="pcard__tip">Form</span>
-        </button>
-        <button type="button" class="pcard__action" *ngIf="p.submission_count > 0" aria-label="View submissions" (click)="viewSubmissions(p)">
-          <i class="fa fa-eye" aria-hidden="true"></i>
-          <span class="pcard__tip">View submissions</span>
         </button>
       </ng-container>
     </div>
@@ -299,7 +322,7 @@
       <div class="products-modal-body">
         <form class="products-form" [formGroup]="productForm">
           <div class="form-row">
-            <label>Brand</label>
+            <label>Brand <em>*</em></label>
             <select formControlName="brand_id">
               <option value="" disabled selected>Select brand</option>
               <option *ngFor="let b of brandOptions" [value]="b.id">
@@ -309,8 +332,18 @@
           </div>
 
           <div class="form-row">
-            <label>Name</label>
+            <label>Name <em>*</em></label>
             <input type="text" formControlName="name" placeholder="Product name" />
+          </div>
+
+          <div class="form-row">
+            <label>Product link <em>*</em></label>
+            <input type="url" formControlName="product_link" placeholder="https://..." />
+          </div>
+
+          <div class="form-row">
+            <label>Less amount <em>*</em></label>
+            <input type="number" formControlName="less" min="0" step="0.01" placeholder="Less amount" />
           </div>
 
           <div class="form-row">
@@ -322,7 +355,7 @@
           </div>
 
           <div class="form-row">
-            <label>Order limit</label>
+            <label>Order limit <em>*</em></label>
             <input type="number" formControlName="order_limit" min="1" placeholder="Max orders" />
           </div>
 
@@ -381,6 +414,7 @@
         <th>Default completed</th>
         <th>Submissions</th>
         <th>Refund</th>
+        <th>Less</th>
         <th>Status</th>
         <th class="cell-actions-header">Actions</th>
       </tr>
@@ -417,6 +451,7 @@
         <td class="cell-num">{{ p.default_completed_order ?? '—' }}</td>
         <td class="cell-num">{{ p.submission_count || 0 }}</td>
         <td class="cell-num cell-refund">{{ p.refund_submission_count || 0 }}</td>
+        <td class="cell-num">{{ productLessLabel(p) || '—' }}</td>
         <td>
           <span
             class="table-status"
@@ -515,7 +550,10 @@
           <th>Default completed</th>
           <th>Submissions</th>
           <th>Refund</th>
+          <th>Your less</th>
+          <th>Company less</th>
           <th>Status</th>
+          <th class="cell-actions-header">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -538,7 +576,19 @@
               <i class="fa fa-cube"></i>
             </span>
           </td>
-          <td class="cell-name">{{ p.name }}</td>
+          <td class="cell-name">
+            {{ p.name }}
+            <a
+              *ngIf="p.product_link"
+              class="pcard__link"
+              [href]="p.product_link"
+              target="_blank"
+              rel="noopener"
+              (click)="$event.stopPropagation()"
+            >
+              Open product link
+            </a>
+          </td>
           <td class="cell-muted">{{ p.brand_name || ('#' + p.brand_id) }}</td>
           <td class="cell-num">{{ p.order_limit || '—' }}</td>
           <td>
@@ -550,10 +600,50 @@
           <td class="cell-num">{{ p.default_completed_order ?? '—' }}</td>
           <td class="cell-num">{{ p.submission_count || 0 }}</td>
           <td class="cell-num cell-refund">{{ p.refund_submission_count || 0 }}</td>
+          <td class="cell-num">{{ productLessLabel(p) || '—' }}</td>
+          <td class="cell-num">{{ companyLessLabel(p) || '—' }}</td>
           <td>
-            <span class="table-status" [class.table-status--on]="p.promote_status == 1">
+            <span
+              class="table-status"
+              [class.table-status--on]="p.promote_status == 1"
+              [class.table-status--off]="p.promote_status == 2"
+            >
               {{ mediatorPromotionLabel(p.promote_status) }}
             </span>
+          </td>
+          <td class="cell-actions" (click)="$event.stopPropagation()">
+            <div class="actions-cell">
+              <button
+                type="button"
+                class="table-icon-btn"
+                *ngIf="p.promote_status != 1"
+                aria-label="Promote"
+                (click)="promotedemoteMediatorProduct(p, 1)"
+              >
+                <i class="fa fa-level-up" aria-hidden="true"></i>
+                <span class="table-tip">Promote</span>
+              </button>
+              <button
+                type="button"
+                class="table-icon-btn"
+                *ngIf="p.promote_status == 1"
+                aria-label="Demote"
+                (click)="promotedemoteMediatorProduct(p, 2)"
+              >
+                <i class="fa fa-level-down" aria-hidden="true"></i>
+                <span class="table-tip">Demote</span>
+              </button>
+              <button
+                type="button"
+                class="table-icon-btn"
+                *ngIf="p.submission_count > 0 || p.promote_id"
+                aria-label="View submissions"
+                (click)="viewSubmissions(p)"
+              >
+                <i class="fa fa-list-alt" aria-hidden="true"></i>
+                <span class="table-tip">View submissions</span>
+              </button>
+            </div>
           </td>
         </tr>
       </tbody>
@@ -607,12 +697,15 @@
             <th>Photo</th>
             <th>Name</th>
             <th>Brand</th>
+            <th>Promoted by</th>
             <th>Order limit</th>
-            <th>Submissions</th>
-            <th>Refund</th>
             <th>Multiple submissions</th>
             <th>Max submission by one</th>
             <th>Default completed</th>
+            <th>My submissions</th>
+            <th>Refund</th>
+            <th>Less</th>
+            <th class="cell-actions-header">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -635,11 +728,27 @@
                 <i class="fa fa-cube"></i>
               </span>
             </td>
-            <td class="cell-name">{{ p.name }}</td>
+            <td class="cell-name">
+              {{ p.name }}
+              <a
+                *ngIf="p.product_link"
+                class="pcard__link"
+                [href]="p.product_link"
+                target="_blank"
+                rel="noopener"
+                (click)="$event.stopPropagation()"
+              >
+                Open product link
+              </a>
+            </td>
             <td class="cell-muted">{{ p.brand_name || ('#' + p.brand_id) }}</td>
+            <td class="cell-muted">
+              <strong>{{ promoterLabel(p) || '—' }}</strong>
+              <span *ngIf="promoterTypeLabel(p)" style="display:block;font-size:0.72rem;color:#9ca3af">
+                {{ promoterTypeLabel(p) }}
+              </span>
+            </td>
             <td class="cell-num">{{ p.order_limit || '—' }}</td>
-            <td class="cell-num">{{ p.submission_count || 0 }}</td>
-            <td class="cell-num cell-refund">{{ p.refund_submission_count || 0 }}</td>
             <td>
               <span class="table-flag" [class.table-flag--yes]="formatMultipleSubmission(p.is_multiple_submission_by_one) === 'Yes'">
                 {{ formatMultipleSubmission(p.is_multiple_submission_by_one) }}
@@ -647,6 +756,23 @@
             </td>
             <td class="cell-num">{{ formatMaxSubmissionByOne(p) }}</td>
             <td class="cell-num">{{ p.default_completed_order ?? '—' }}</td>
+            <td class="cell-num">{{ userSubmissionCount(p) }}</td>
+            <td class="cell-num cell-refund">{{ p.refund_submission_count || 0 }}</td>
+            <td class="cell-num">{{ productLessLabel(p) || '—' }}</td>
+            <td class="cell-actions" (click)="$event.stopPropagation()">
+              <div class="actions-cell">
+                <button
+                  type="button"
+                  class="table-icon-btn"
+                  *ngIf="canOpenUserForm(p)"
+                  aria-label="Form"
+                  (click)="form(p)"
+                >
+                  <i class="fa fa-file-text-o" aria-hidden="true"></i>
+                  <span class="table-tip">Form</span>
+                </button>
+              </div>
+            </td>
           </tr>
         </tbody>
       </table>

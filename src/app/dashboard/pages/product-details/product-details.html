@@ -2,7 +2,7 @@
   <section class="dashboard-section">
     <button type="button" class="back-button" (click)="goBack()">
       <i class="fa fa-arrow-left" aria-hidden="true"></i>
-      Back to Products
+      {{ isUser ? 'Back' : 'Back to Products' }}
     </button>
 
     <div *ngIf="loading" class="loading-container">
@@ -88,14 +88,14 @@
               >
                 {{ promotionUpdating ? 'Updating…' : 'Demote' }}
               </button>
-              <!--<button
+              <button
                 type="button"
                 class="button button--secondary"
-                *ngIf="product.submission_count > 0"
+                *ngIf="product.submission_count > 0 || product.promote_id"
                 (click)="viewSubmissions()"
               >
                 View submissions
-              </button>-->
+              </button>
             </ng-container>
 
             <ng-container *ngIf="!isUser">
@@ -117,31 +117,78 @@
             </ng-container>
 
             <ng-container *ngIf="isUser">
-              
               <button
                 type="button"
                 class="button button--primary"
-                *ngIf="product.max_submission_by_one > 0 && product.max_submission_by_one > userSubmissionCount"
+                *ngIf="canOpenForm"
                 (click)="openForm()"
               >
                 Form
               </button>
-              
-              <!-- <button
-                type="button"
-                class="button button--secondary"
-                *ngIf="product.submission_count > 0"
-                (click)="viewSubmissions()"
-              >
-                View submissions
-              </button> -->
             </ng-container>
                 </div>
               </div>
               <p class="product-hero__created" *ngIf="product.created_on">
                 Created {{ product.created_on | date: 'MMM d, y, h:mm a' }}
               </p>
-              <p class="product-hero__meta" *ngIf="productMeta">{{ productMeta }}</p>
+              <p class="product-hero__meta" *ngIf="!isUser && productMeta">{{ productMeta }}</p>
+              <div class="product-hero__chips" *ngIf="isUser">
+                <span class="meta-chip" *ngIf="product.brand_name">
+                  {{ product.brand_name }}
+                </span>
+                <span
+                  class="meta-chip meta-chip--company"
+                  *ngIf="companyDisplayName && companyDisplayName !== '—'"
+                >
+                  <img
+                    *ngIf="companyLogoUrl"
+                    [src]="companyLogoUrl"
+                    [alt]=""
+                    class="company-logo-inline"
+                  />
+                  <span
+                    class="company-logo-inline company-logo-inline--placeholder"
+                    *ngIf="!companyLogoUrl"
+                    aria-hidden="true"
+                  >
+                    {{ companyDisplayName.charAt(0) | uppercase }}
+                  </span>
+                  {{ companyDisplayName }}
+                </span>
+                <span class="meta-chip meta-chip--less" *ngIf="productLessLabel">
+                  Less {{ productLessLabel }}
+                </span>
+              </div>
+              <a
+                *ngIf="productLink"
+                class="product-hero__link"
+                [href]="productLink"
+                target="_blank"
+                rel="noopener"
+              >
+                Open product link
+              </a>
+              <div
+                class="product-hero__less-row"
+                *ngIf="!isUser && (productLessLabel || (isMediator && companyLessLabel))"
+              >
+                <p class="product-hero__less" *ngIf="productLessLabel">
+                  {{ isMediator ? 'Your less' : 'Less' }}: {{ productLessLabel }}
+                </p>
+                <p class="product-hero__less product-hero__less--company" *ngIf="isMediator && companyLessLabel">
+                  Company less: {{ companyLessLabel }}
+                </p>
+              </div>
+              <p
+                class="product-hero__note"
+                *ngIf="isUser && product.is_multiple_submission_by_one"
+              >
+                Up to {{ product.max_submission_by_one || '∞' }}
+                submission{{ product.max_submission_by_one == 1 ? '' : 's' }} allowed
+              </p>
+              <p class="product-hero__limit" *ngIf="isUser && isOrderLimitReached">
+                This product has reached its order limit. No more submissions are allowed.
+              </p>
               <p class="product-hero__desc" *ngIf="productDescription">{{ productDescription }}</p>
             </div>
           </div>
@@ -235,6 +282,8 @@
                 <th class="col-meta">Submitter</th>
                 <th class="col-meta">Submitted</th>
                 <th class="col-meta">Refund</th>
+                <th class="col-meta">Refund status</th>
+                <th class="col-meta">Promoted by</th>
                 <th
                   *ngFor="let col of formFieldColumns"
                   [title]="col.label"
@@ -266,6 +315,20 @@
                     [class.submission-refund-pill--zero]="getRefundSubmissionCount(s) === 0"
                   >
                     {{ getRefundSubmissionCount(s) }}
+                  </span>
+                </td>
+                <td class="col-meta">
+                  <span
+                    class="refund-status-pill"
+                    [attr.data-status]="getRefundStatusKey(s)"
+                  >
+                    {{ getRefundStatusLabel(s) }}
+                  </span>
+                </td>
+                <td class="col-meta submission-promoted-by">
+                  <strong>{{ s.promoted_by || '—' }}</strong>
+                  <span class="submission-promoter-type" *ngIf="s.promoter_type">
+                    {{ s.promoter_type }}
                   </span>
                 </td>
                 <td
@@ -349,66 +412,55 @@
                   </span>
                 </td>
                 <td *ngIf="isUser" class="cell-actions col-meta">
-                  <button
-                    type="button"
-                    class="button button--secondary button--sm"
-                    *ngIf="canRequestRefund(s)"
-                    (click)="refundSubmission(s)"
-                  >
-                    Refund
-                  </button>
-
                   <div *ngIf="isRefundPending(s)" class="refund-pending">
                     Refund pending
                   </div>
 
-                  <div
-                  *ngIf="isRefundAccepted(s) || isRefundRejected(s)"
-                  >
-                  <div class="refund-decision" *ngIf="isRefundAccepted(s)">
-                    <span class="refund-decision__status refund-decision__status--accepted">
-                      Accepted
-                    </span>
-                    <a
-                      *ngIf="getRefundAcceptRejectScreenshotUrl(s) as screenshotUrl"
-                      class="refund-decision__screenshot"
-                      [href]="screenshotUrl"
-                      target="_blank"
-                      rel="noopener"
-                    >
-                      <img [src]="screenshotUrl" alt="Refund accept screenshot" />
-                    </a>
-                    <span
-                      class="refund-decision__remark"
-                      [title]="getRefundAcceptRejectRemark(s)"
-                    >
-                      {{ getRefundAcceptRejectRemark(s) }}
-                    </span>
+                  <div *ngIf="isRefundAccepted(s) || isRefundRejected(s)">
+                    <div class="refund-decision" *ngIf="isRefundAccepted(s)">
+                      <span class="refund-decision__status refund-decision__status--accepted">
+                        Accepted
+                      </span>
+                      <a
+                        *ngIf="getRefundAcceptRejectScreenshotUrl(s) as screenshotUrl"
+                        class="refund-decision__screenshot"
+                        [href]="screenshotUrl"
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        <img [src]="screenshotUrl" alt="Refund accept screenshot" />
+                      </a>
+                      <span
+                        class="refund-decision__remark"
+                        [title]="getRefundAcceptRejectRemark(s)"
+                      >
+                        {{ getRefundAcceptRejectRemark(s) }}
+                      </span>
+                    </div>
+
+                    <div class="refund-decision" *ngIf="isRefundRejected(s)">
+                      <span class="refund-decision__status refund-decision__status--rejected">
+                        {{ getRefundAcceptStatusLabel(s) }}
+                      </span>
+                      <span
+                        class="refund-decision__remark"
+                        [title]="getRefundAcceptRejectRemark(s)"
+                      >
+                        {{ getRefundAcceptRejectRemark(s) }}
+                      </span>
+                    </div>
                   </div>
 
-                  <div class="refund-decision" *ngIf="isRefundRejected(s)">
-                    <span class="refund-decision__status refund-decision__status--rejected">
-                      {{ getRefundAcceptStatusLabel(s) }}
-                    </span>
-                    <span
-                      class="refund-decision__remark"
-                      [title]="getRefundAcceptRejectRemark(s)"
-                    >
-                      {{ getRefundAcceptRejectRemark(s) }}
-                    </span>
-                  </div>
-
-
-                  </div>
-                  <!-- <button
+                  <button
                     type="button"
-                    class="button button--secondary button--sm"
-                    *ngIf="canViewRefund(s)"
-                    (click)="viewRefundSubmission(s)"
+                    class="button button--primary button--sm"
+                    *ngIf="canRequestRefund(s)"
+                    (click)="refundSubmission(s)"
                   >
-                    View refund
-                  </button> -->
-                  <span *ngIf="!canRequestRefund(s) && !canViewRefund(s)">—</span>
+                    {{ isRefundRejected(s) ? 'Apply for Refund' : 'Refund' }}
+                  </button>
+
+                  <span *ngIf="!canRequestRefund(s) && !canViewRefund(s) && !isRefundPending(s) && !isRefundAccepted(s) && !isRefundRejected(s)">—</span>
                 </td>
               </tr>
             </tbody>

@@ -1,0 +1,146 @@
+<div class="aa-page">
+  <header class="aa-intro">
+    <div>
+      <p class="aa-crumbs">
+        <span>Workspace</span>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <span class="is-current">Analytics</span>
+      </p>
+      <h1>Reports & Analytics</h1>
+      <p class="aa-lede">Platform performance in {{ workspaceLabel() }}</p>
+    </div>
+    <div class="aa-tools">
+      <select class="aa-select" [(ngModel)]="period" (ngModelChange)="onPeriodChange()" aria-label="Analytics period">
+        <option *ngFor="let item of periods" [value]="item.value">{{ item.label }}</option>
+      </select>
+      <button type="button" class="aa-export" (click)="exportReport()" [disabled]="loading">
+        <i class="fa fa-download" aria-hidden="true"></i>
+        Export CSV
+      </button>
+    </div>
+  </header>
+
+  <p class="aa-state" *ngIf="loading">Loading platform analytics…</p>
+  <p class="aa-state aa-state--error" *ngIf="!loading && error">{{ error }}</p>
+
+  <ng-container *ngIf="!loading && !error">
+    <section class="aa-stats" aria-label="Platform summary">
+      <a class="aa-stat" *ngFor="let stat of stats" [routerLink]="stat.route">
+        <div class="aa-stat__top">
+          <p>{{ stat.label }}</p>
+          <i class="fa {{ stat.icon }}" aria-hidden="true"></i>
+        </div>
+        <strong>{{ stat.value }}</strong>
+        <span>{{ stat.note }}</span>
+      </a>
+    </section>
+
+    <section class="aa-panel">
+      <div class="aa-panel__head">
+        <div>
+          <h2>{{ chartTitle }} trend</h2>
+          <p>Activity across the selected period</p>
+        </div>
+        <div class="aa-pills" role="group" aria-label="Trend metric">
+          <button
+            type="button"
+            *ngFor="let item of metrics"
+            class="aa-pill"
+            [class.is-active]="metric === item.value"
+            (click)="setMetric(item.value)"
+          >
+            {{ item.label }}
+          </button>
+        </div>
+      </div>
+      <div class="aa-chart-total">
+        <span>Chart total</span>
+        <strong>{{ chartTotal }}</strong>
+      </div>
+      <div class="aa-bars" role="img" [attr.aria-label]="chartTitle + ' trend'">
+        <div class="aa-bar" *ngFor="let bucket of trend">
+          <span>{{ metricValue(bucket) }}</span>
+          <div class="aa-bar__track">
+            <div class="aa-bar__fill" [style.height.%]="barHeight(metricValue(bucket))"></div>
+          </div>
+          <span class="aa-bar__label">{{ bucket.label }}</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="aa-split">
+      <section class="aa-panel">
+        <div class="aa-panel__head">
+          <div>
+            <h2>Companies by status</h2>
+            <p>{{ formatCount(mixTotal(companiesByStatus)) }} companies on the platform</p>
+          </div>
+        </div>
+        <div class="aa-mix" *ngIf="companiesByStatus.length; else emptyCompanies">
+          <article *ngFor="let row of companiesByStatus">
+            <div class="aa-mix__label">
+              <span>{{ row.label }}</span>
+              <strong>{{ formatCount(row.count) }}</strong>
+            </div>
+            <div class="aa-mix__track">
+              <span [style.width.%]="mixShare(row.count, companiesByStatus)" [attr.data-key]="row.key"></span>
+            </div>
+          </article>
+        </div>
+        <ng-template #emptyCompanies><p class="aa-empty">No company data yet.</p></ng-template>
+      </section>
+
+      <section class="aa-panel">
+        <div class="aa-panel__head">
+          <div>
+            <h2>Refund mix</h2>
+            <p>{{ formatCount(mixTotal(refundMix)) }} refund submissions</p>
+          </div>
+        </div>
+        <div class="aa-mix" *ngIf="refundMix.length; else emptyRefunds">
+          <article *ngFor="let row of refundMix">
+            <div class="aa-mix__label">
+              <span>{{ row.label }}</span>
+              <strong>{{ formatCount(row.count) }}</strong>
+            </div>
+            <div class="aa-mix__track">
+              <span [style.width.%]="mixShare(row.count, refundMix)" [attr.data-key]="row.key"></span>
+            </div>
+          </article>
+        </div>
+        <ng-template #emptyRefunds><p class="aa-empty">No refund data yet.</p></ng-template>
+      </section>
+    </div>
+
+    <section class="aa-panel">
+      <div class="aa-panel__head">
+        <div>
+          <h2>Top companies</h2>
+          <p>Ranked by submissions in the selected period</p>
+        </div>
+        <a class="aa-link" [routerLink]="companiesRoute">Manage companies <i class="fa fa-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      <div class="aa-table-wrap" *ngIf="topCompanies.length; else emptyTop">
+        <table class="aa-table">
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Products</th>
+              <th>Submissions</th>
+              <th>Refunds</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of topCompanies">
+              <td><strong>{{ row.name }}</strong></td>
+              <td>{{ formatCount(row.products) }}</td>
+              <td>{{ formatCount(row.submissions) }}</td>
+              <td>{{ formatCount(row.refunds) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ng-template #emptyTop><p class="aa-empty">No company activity in this period.</p></ng-template>
+    </section>
+  </ng-container>
+</div>

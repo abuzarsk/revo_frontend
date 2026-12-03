@@ -146,6 +146,8 @@ export class BuilderPageComponent {
           console.warn('No form_json found in response, initializing empty form');
         }
         this.cd.detectChanges();
+        // Zoneless: second pass so form-canvas input setter paints saved fields.
+        setTimeout(() => this.cd.detectChanges());
         // Manually trigger change detection to ensure the input binding updates
         if (this.cd && typeof this.cd.detectChanges === 'function') {
           this.cd.detectChanges();

@@ -23,7 +23,16 @@
       </h2>
       <p class="hero-card__meta">{{ heroLead }}</p>
       <div class="hero-card__actions">
-        @if (isCompany) {
+        @if (isAdmin) {
+          <a class="hero-btn hero-btn--solid" routerLink="/companies">
+            Review company requests
+            <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+          </a>
+          <a class="hero-btn hero-btn--ghost" routerLink="/analytics-reports">
+            <i class="fa fa-bar-chart" aria-hidden="true"></i>
+            View analytics
+          </a>
+        } @else if (isCompany) {
           <a class="hero-btn hero-btn--solid" routerLink="/submissions">
             Review submissions
             <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
@@ -41,33 +50,32 @@
       </div>
     </div>
 
-    <div class="hero-card__stats">
-      @if (isCompany) {
-        <article class="hero-stat">
-          <p class="hero-stat__label">Total submissions</p>
-          <p class="hero-stat__value">{{ activityCount }}</p>
-        </article>
-        <article class="hero-stat">
-          <p class="hero-stat__label">Review queue</p>
-          <p class="hero-stat__value">{{ statusCount('pending_refunds') }}</p>
-        </article>
-      } @else {
-        <article class="hero-stat hero-stat--wide">
-          <p class="hero-stat__label">My activity</p>
-          <p class="hero-stat__value">{{ activityCount }}</p>
-          <p class="hero-stat__note">Submissions in your account</p>
+    <div class="hero-card__stats" [class.hero-card__stats--admin]="isAdmin">
+      @for (stat of heroStatCards(); track stat.label) {
+        <article class="hero-stat" [class.hero-stat--wide]="!isAdmin && !isCompany">
+          <p class="hero-stat__label">{{ stat.label }}</p>
+          <p class="hero-stat__value">{{ stat.value }}</p>
+          @if (!isAdmin && !isCompany) {
+            <p class="hero-stat__note">Submissions in your account</p>
+          }
         </article>
       }
     </div>
   </section>
 
-  @if (isLoading && !homeMetrics.length) {
+  @if (isLoading && !homeMetricCards().length) {
     <p class="welcome-loading">Loading dashboard...</p>
   }
 
-  <section class="status-grid" aria-label="Dashboard metrics">
-    @for (metric of homeMetrics; track metric.label) {
-      <a class="status-card" [routerLink]="metric.route">
+  <section class="status-grid" [class.status-grid--admin]="isAdmin" aria-label="Dashboard metrics">
+    @for (metric of homeMetricCards(); track metric.label) {
+      <a
+        class="status-card"
+        [class.status-card--success]="metric.tone === 'success'"
+        [class.status-card--danger]="metric.tone === 'danger'"
+        [class.status-card--warning]="metric.tone === 'warning'"
+        [routerLink]="metric.route"
+      >
         <div class="status-card__top">
           <p class="status-card__label">{{ metric.label }}</p>
           <span class="status-card__icon" aria-hidden="true">
@@ -80,112 +88,313 @@
     }
   </section>
 
-  <div class="home-split">
-    <section class="home-panel">
+  @if (isAdmin) {
+    <section class="home-panel home-panel--analytics">
       <div class="home-panel__head">
         <div>
-          <h3>Submission pipeline</h3>
-          <p>{{ pipelineTotal }} product submissions by status</p>
+          <h3>Platform activity</h3>
+          <p>Last 90 days across submissions, refunds, and new companies</p>
         </div>
-        <a class="home-link" [routerLink]="isCompany ? '/submissions' : '/order-history'">
-          Open submissions <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
-        </a>
-      </div>
-      @if (pipelineTotal) {
-        <div class="home-mix" role="img" aria-label="Submission status distribution">
-          @for (item of pipeline; track item.key) {
-            <div class="home-mix__seg" [ngClass]="'home-mix__seg--' + item.key" [style.width.%]="share(item.count)"></div>
-          }
-        </div>
-        <div class="home-pills">
-          @for (item of pipeline; track item.key) {
-            <article class="home-pill">
-              <p><span class="home-dot" [ngClass]="'home-mix__seg--' + item.key"></span>{{ item.label }}</p>
-              <strong>{{ item.count }}</strong>
-            </article>
-          }
-        </div>
-      } @else {
-        <p class="home-empty">Your product submission activity will appear here.</p>
-      }
-      <div class="home-queue">
-        <div>
-          <p class="home-queue__title">{{ awaitingReview || statusCount('pending_refunds') }} awaiting review</p>
-          <p>Applications in submitted or review status</p>
-        </div>
-        <a class="hero-btn hero-btn--outline" [routerLink]="isCompany ? '/submissions' : '/order-history'">Open queue</a>
-      </div>
-    </section>
-
-    <section class="home-panel">
-      <div class="home-panel__head">
-        <div>
-          <h3>Submission activity</h3>
-          <p>Recent six weekly periods</p>
-        </div>
-        <span class="status-card__icon" aria-hidden="true"><i class="fa fa-bar-chart"></i></span>
-      </div>
-      <div class="home-bars" role="img" aria-label="Submission activity over six recent weeks">
-        @for (bucket of activityBuckets; track $index) {
-          <div class="home-bar">
-            <span>{{ bucket.count }}</span>
-            <div class="home-bar__track">
-              <div class="home-bar__fill" [class.is-last]="$last" [style.height.%]="barHeight(bucket.count)"></div>
-            </div>
-            <span class="home-bar__label">{{ bucket.label }}</span>
+        <div class="home-trend-tools">
+          <div class="home-pills-inline" role="group" aria-label="Trend metric">
+            <button type="button" class="home-chip" [class.is-active]="adminTrendMetric() === 'submissions'" (click)="setAdminTrendMetric('submissions')">Submissions</button>
+            <button type="button" class="home-chip" [class.is-active]="adminTrendMetric() === 'refunds'" (click)="setAdminTrendMetric('refunds')">Refunds</button>
+            <button type="button" class="home-chip" [class.is-active]="adminTrendMetric() === 'companies'" (click)="setAdminTrendMetric('companies')">Companies</button>
           </div>
-        }
-      </div>
-    </section>
-  </div>
-
-  <div class="home-split">
-    <section class="home-panel">
-      <div class="home-panel__head">
-        <div>
-          <h3>{{ isUser ? 'Products to explore' : 'Products' }}</h3>
-          <p>{{ isUser ? 'Listings with open order slots' : 'Your latest product listings' }}</p>
+          <a class="home-link" routerLink="/analytics-reports">Full analytics <i class="fa fa-long-arrow-right" aria-hidden="true"></i></a>
         </div>
-        <a class="home-link" routerLink="/products">View all <i class="fa fa-long-arrow-right" aria-hidden="true"></i></a>
       </div>
-      @if (homeProducts.length) {
-        <div class="home-list">
-          @for (product of homeProducts.slice(0, 4); track product.id) {
-            <article class="home-row">
-              <span class="status-card__icon" aria-hidden="true"><i class="fa fa-cube"></i></span>
-              <div>
-                <p class="home-row__title">{{ product.name }}</p>
-                <p class="home-row__meta">
-                  {{ product.brand_name || 'Product' }} · {{ slotsLeft(product) }} orders open
-                </p>
+      @if (adminAnalyticsLoading()) {
+        <p class="home-empty">Loading platform analytics…</p>
+      } @else if (adminTrend().length) {
+        <div class="home-chart-total">
+          <span>Chart total</span>
+          <strong>{{ formatMetric(adminTrendTotal) }}</strong>
+        </div>
+        <div class="home-bars" role="img" [attr.aria-label]="adminTrendMetric() + ' trend'">
+          @for (bucket of adminTrend(); track bucket.label) {
+            <div class="home-bar">
+              <span>{{ adminTrendValue(bucket) }}</span>
+              <div class="home-bar__track">
+                <div class="home-bar__fill" [class.is-last]="$last" [style.height.%]="adminBarHeight(adminTrendValue(bucket))"></div>
               </div>
-              <a class="hero-btn hero-btn--outline" [routerLink]="['/products', product.product_id || product.id]">View</a>
-            </article>
+              <span class="home-bar__label">{{ bucket.label }}</span>
+            </div>
           }
         </div>
       } @else {
-        <p class="home-empty">Products will show here once they are available.</p>
+        <p class="home-empty">No trend data for this period yet.</p>
       }
     </section>
 
-    <section class="home-panel">
+    <div class="home-split">
+      <section class="home-panel">
+        <div class="home-panel__head">
+          <div>
+            <h3>Companies by status</h3>
+            <p>{{ formatMetric(adminMixTotal(adminCompaniesByStatus())) }} companies on the platform</p>
+          </div>
+        </div>
+        @if (adminCompaniesByStatus().length) {
+          <div class="home-mix-list">
+            @for (row of adminCompaniesByStatus(); track row.key) {
+              <article class="home-mix-row">
+                <div class="home-mix-row__label">
+                  <span>{{ row.label }}</span>
+                  <strong>{{ formatMetric(row.count) }}</strong>
+                </div>
+                <div class="home-mix-row__track">
+                  <span [style.width.%]="adminMixShare(row.count, adminCompaniesByStatus())" [attr.data-key]="row.key"></span>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="home-empty">Company status mix will appear here.</p>
+        }
+      </section>
+
+      <section class="home-panel">
+        <div class="home-panel__head">
+          <div>
+            <h3>Refund mix</h3>
+            <p>{{ formatMetric(adminMixTotal(adminRefundMix())) }} refund submissions</p>
+          </div>
+        </div>
+        @if (adminRefundMix().length) {
+          <div class="home-refund-summary">
+            @for (row of adminRefundMix(); track row.key) {
+              <article class="home-refund-chip" [attr.data-key]="row.key">
+                <span class="home-refund-chip__dot" aria-hidden="true"></span>
+                <div>
+                  <p>{{ row.label }}</p>
+                  <strong>{{ formatMetric(row.count) }}</strong>
+                </div>
+              </article>
+            }
+          </div>
+          <div class="home-mix-list">
+            @for (row of adminRefundMix(); track row.key) {
+              <article class="home-mix-row">
+                <div class="home-mix-row__label">
+                  <span>
+                    <i class="home-mix-dot" [attr.data-key]="row.key" aria-hidden="true"></i>
+                    {{ row.label }}
+                  </span>
+                  <strong>{{ formatMetric(row.count) }}</strong>
+                </div>
+                <div class="home-mix-row__track">
+                  <span [style.width.%]="adminMixShare(row.count, adminRefundMix())" [attr.data-key]="row.key"></span>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="home-empty">Refund mix will appear here.</p>
+        }
+      </section>
+    </div>
+
+    <div class="home-split">
+      <section class="home-panel home-panel--table">
+        <div class="home-panel__head">
+          <div>
+            <h3>Top companies</h3>
+            <p>Ranked by submissions in the last 90 days</p>
+          </div>
+          <a class="hero-btn hero-btn--outline" routerLink="/companies">View companies <i class="fa fa-long-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        @if (adminTopCompanies().length) {
+          <div class="home-table-wrap">
+            <table class="home-table">
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Products</th>
+                  <th>Submissions</th>
+                  <th>Refunds</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of adminTopCompanies().slice(0, 5); track row.id) {
+                  <tr>
+                    <td><strong>{{ row.name }}</strong></td>
+                    <td>{{ formatMetric(row.products) }}</td>
+                    <td>{{ formatMetric(row.submissions) }}</td>
+                    <td>{{ formatMetric(row.refunds) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="home-empty">Top companies will show once submissions start coming in.</p>
+        }
+      </section>
+
+      <section class="home-panel">
+        <div class="home-panel__head">
+          <div>
+            <h3>Quick actions</h3>
+            <p>Jump to a platform management task</p>
+          </div>
+        </div>
+        <div class="home-actions">
+          @for (link of quickLinks; track link.route) {
+            <a class="home-action" [routerLink]="link.route">
+              {{ link.label }}
+              <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+            </a>
+          }
+        </div>
+      </section>
+    </div>
+
+    <section class="home-panel home-panel--table">
       <div class="home-panel__head">
         <div>
-          <h3>Quick actions</h3>
-          <p>Jump to a task in your workspace</p>
+          <h3>Pending company requests</h3>
+          <p>Latest company role requests awaiting review</p>
         </div>
-        <span class="status-card__icon" aria-hidden="true"><i class="fa fa-magic"></i></span>
+        <a class="hero-btn hero-btn--outline" routerLink="/companies">View all <i class="fa fa-long-arrow-right" aria-hidden="true"></i></a>
       </div>
-      <div class="home-actions">
-        @for (link of quickLinks; track link.route) {
-          <a class="home-action" [routerLink]="link.route">
-            {{ link.label }}
-            <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
-          </a>
-        }
-      </div>
+      @if (homeCompanyRequests.length) {
+        <div class="home-table-wrap">
+          <table class="home-table">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Applicant</th>
+                <th>Requested</th>
+                <th class="is-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of homeCompanyRequests; track row.revo_role_request_id || $index) {
+                <tr>
+                  <td>
+                    <strong>{{ requestCompanyName(row) }}</strong>
+                  </td>
+                  <td>{{ requestUserName(row) }}</td>
+                  <td>{{ formatWhen(row.created_on) }}</td>
+                  <td class="is-right"><a routerLink="/companies">Review</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="home-empty">No pending company requests right now.</p>
+      }
     </section>
-  </div>
+  } @else {
+    <div class="home-split">
+      <section class="home-panel">
+        <div class="home-panel__head">
+          <div>
+            <h3>Submission pipeline</h3>
+            <p>{{ pipelineTotal }} product submissions by status</p>
+          </div>
+          <a class="home-link" [routerLink]="isCompany ? '/submissions' : '/order-history'">
+            Open submissions <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+          </a>
+        </div>
+        @if (pipelineTotal) {
+          <div class="home-mix" role="img" aria-label="Submission status distribution">
+            @for (item of pipeline; track item.key) {
+              <div class="home-mix__seg" [ngClass]="'home-mix__seg--' + item.key" [style.width.%]="share(item.count)"></div>
+            }
+          </div>
+          <div class="home-pills">
+            @for (item of pipeline; track item.key) {
+              <article class="home-pill">
+                <p><span class="home-dot" [ngClass]="'home-mix__seg--' + item.key"></span>{{ item.label }}</p>
+                <strong>{{ item.count }}</strong>
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="home-empty">Your product submission activity will appear here.</p>
+        }
+        <div class="home-queue">
+          <div>
+            <p class="home-queue__title">{{ awaitingReview || statusCount('pending_refunds') }} awaiting review</p>
+            <p>Applications in submitted or review status</p>
+          </div>
+          <a class="hero-btn hero-btn--outline" [routerLink]="isCompany ? '/submissions' : '/order-history'">Open queue</a>
+        </div>
+      </section>
+
+      <section class="home-panel">
+        <div class="home-panel__head">
+          <div>
+            <h3>Submission activity</h3>
+            <p>Recent six weekly periods</p>
+          </div>
+          <span class="status-card__icon" aria-hidden="true"><i class="fa fa-bar-chart"></i></span>
+        </div>
+        <div class="home-bars" role="img" aria-label="Submission activity over six recent weeks">
+          @for (bucket of activityBuckets; track $index) {
+            <div class="home-bar">
+              <span>{{ bucket.count }}</span>
+              <div class="home-bar__track">
+                <div class="home-bar__fill" [class.is-last]="$last" [style.height.%]="barHeight(bucket.count)"></div>
+              </div>
+              <span class="home-bar__label">{{ bucket.label }}</span>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <div class="home-split">
+      <section class="home-panel">
+        <div class="home-panel__head">
+          <div>
+            <h3>{{ isUser ? 'Products to explore' : 'Products' }}</h3>
+            <p>{{ isUser ? 'Listings with open order slots' : 'Your latest product listings' }}</p>
+          </div>
+          <a class="home-link" routerLink="/products">View all <i class="fa fa-long-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        @if (homeProducts.length) {
+          <div class="home-list">
+            @for (product of homeProducts.slice(0, 4); track product.id) {
+              <article class="home-row">
+                <span class="status-card__icon" aria-hidden="true"><i class="fa fa-cube"></i></span>
+                <div>
+                  <p class="home-row__title">{{ product.name }}</p>
+                  <p class="home-row__meta">
+                    {{ product.brand_name || 'Product' }} · {{ slotsLeft(product) }} orders open
+                  </p>
+                </div>
+                <a class="hero-btn hero-btn--outline" [routerLink]="['/products', product.product_id || product.id]">View</a>
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="home-empty">Products will show here once they are available.</p>
+        }
+      </section>
+
+      <section class="home-panel">
+        <div class="home-panel__head">
+          <div>
+            <h3>Quick actions</h3>
+            <p>Jump to a task in your workspace</p>
+          </div>
+          <span class="status-card__icon" aria-hidden="true"><i class="fa fa-magic"></i></span>
+        </div>
+        <div class="home-actions">
+          @for (link of quickLinks; track link.route) {
+            <a class="home-action" [routerLink]="link.route">
+              {{ link.label }}
+              <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+            </a>
+          }
+        </div>
+      </section>
+    </div>
+  }
 
   @if (isCompany) {
     <section class="home-panel home-panel--table">
@@ -203,7 +412,7 @@
               <tr>
                 <th>Product</th>
                 <th>Member</th>
-                <th>Company</th>
+                <th>Promoted by</th>
                 <th>Status</th>
                 <th>Updated</th>
                 <th></th>
@@ -214,10 +423,14 @@
                 <tr>
                   <td>
                     <strong>{{ row.product_name || 'Product' }}</strong>
-                    <span>{{ row.id }}</span>
                   </td>
                   <td>{{ row.revo_user_name || '—' }}</td>
-                  <td>{{ row.company_name || '—' }}</td>
+                  <td class="home-promoted-by">
+                    <strong>{{ row.promoted_by || '—' }}</strong>
+                    @if (row.promoter_type) {
+                      <span class="home-promoted-by__type">{{ row.promoter_type }}</span>
+                    }
+                  </td>
                   <td><span class="home-status" [ngClass]="'home-status--' + row.status">{{ statusLabel(row.status) }}</span></td>
                   <td>{{ formatWhen(row.updated_on || row.created_on) }}</td>
                   <td class="is-right"><a routerLink="/submissions">View</a></td>
