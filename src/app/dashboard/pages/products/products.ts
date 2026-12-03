@@ -12,6 +12,7 @@ import {
   showingFrom,
   showingTo,
 } from './products-pagination.model';
+import { promptPromoteLess } from '../../promote-less';
 
 @Component({
   selector: 'app-products',
@@ -70,6 +71,8 @@ export class Products {
     this.productForm = this.fb.group({
       brand_id: [null, Validators.required],
       name: ['', Validators.required],
+      product_link: ['', Validators.required],
+      less: [null, [Validators.required, Validators.min(0)]],
       order_limit: [null, [Validators.required, Validators.min(1)]],
       is_multiple_submission_by_one: [false],
       max_submission_by_one: [null, Validators.min(1)],
@@ -414,14 +417,29 @@ export class Products {
     this.editProductId = id;
     const product = this.products.find((p: any) => p.id === id);
     if (!product) return;
+    this.clearPhotoSelection();
+    this.productForm.reset({
+      brand_id: null,
+      name: '',
+      product_link: '',
+      less: null,
+      order_limit: null,
+      is_multiple_submission_by_one: false,
+      max_submission_by_one: null,
+      default_completed_order: null,
+      googlesheet_url: '',
+    });
     this.productForm.patchValue({
       brand_id: product.brand_id,
       name: product.name,
+      product_link: product.product_link || '',
+      less: product.less ?? product.promote_less ?? null,
       order_limit: product.order_limit,
       photo: product.photo,
       is_multiple_submission_by_one: product.is_multiple_submission_by_one,
       max_submission_by_one: product.max_submission_by_one,
       default_completed_order: product.default_completed_order,
+      // Product create/edit sheet only — never fall back to promote sheet.
       googlesheet_url: product.googlesheet_url || '',
     });
     // set preview from existing photo
@@ -446,20 +464,57 @@ export class Products {
 
 
   private updateProductPromotionStatus(product: any, status: number): void {
-    console.log(product);
-    if(product.form_status==1){
-      //this.editProduct(product.id);
-      this.apiService.promotedemoteProduct(this.token, {id: product.id, status: status}).subscribe((res: any) => {
-        console.log(res);
-        this.getProducts(this.currentPage);
-        this.cdr.detectChanges();
-      },(error: any) => {
-        console.log(error);
-      });
-    }else{
+    if (product.form_status != 1) {
       alert('Please publish the form first');
       return;
     }
+    const payload: { id: any; status: number; less?: number } = {
+      id: product.id,
+      status,
+    };
+    if (status === 1) {
+      const less = promptPromoteLess(product.promote_less ?? product.less);
+      if (less === null) {
+        return;
+      }
+      payload.less = less;
+    }
+    this.apiService.promotedemoteProduct(this.token, payload).subscribe({
+      next: () => {
+        this.getProducts(this.currentPage);
+        this.cdr.markForCheck();
+      },
+      error: (error: any) => {
+        alert(error?.error?.message || error?.message || 'Failed to update promotion status.');
+      },
+    });
+  }
+
+  productLessLabel(product: any): string {
+    const value =
+      this.role == ENTITY_TYPE_IDS.MEDIATOR
+        ? product?.mediator_less ?? product?.promote_less
+        : product?.promote_less ?? product?.less;
+    return this.formatLessAmount(value);
+  }
+
+  companyLessLabel(product: any): string {
+    return this.formatLessAmount(product?.company_less ?? product?.less);
+  }
+
+  private formatLessAmount(value: unknown): string {
+    if (value == null || value === '') {
+      return '';
+    }
+    const num = Number(value);
+    if (!Number.isFinite(num)) {
+      return String(value);
+    }
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 2,
+    }).format(num);
   }
 
 
@@ -517,8 +572,15 @@ export class Products {
     return 'Not promoted';
   }
 
-  mediatorPromotionLabel(promoteStatus: number): string {
-    return promoteStatus == 1 ? 'Promoted' : 'Not promoted';
+  mediatorPromotionLabel(promoteStatus: number | string | null | undefined): string {
+    const status = Number(promoteStatus);
+    if (status === 1) {
+      return 'Promoted';
+    }
+    if (status === 2) {
+      return 'Demoted';
+    }
+    return 'Not promoted';
   }
 
   formatMultipleSubmission(value: unknown): string {
@@ -534,11 +596,58 @@ export class Products {
 
   productSubtitle(product: any): string {
     const brand = product?.brand_name || (product?.brand_id != null ? '#' + product.brand_id : '');
-    const company = product?.company_name || product?.company || '';
+    const company =
+      this.promoterLabel(product) ||
+      product?.company_name ||
+      product?.company ||
+      '';
     if (brand && company) {
       return `${brand} · ${company}`;
     }
     return brand || company || '—';
+  }
+
+  promoterLabel(product: any): string {
+    const nested = product?.promoted_by_name;
+    if (nested && typeof nested === 'object') {
+      return String(nested.name || nested.alias || '').trim();
+    }
+    if (typeof nested === 'string' && nested.trim()) {
+      return nested.trim();
+    }
+    return String(
+      product?.promoter_name ||
+        product?.promoted_by ||
+        product?.promoted_by_name ||
+        '',
+    ).trim();
+  }
+
+  promoterTypeLabel(product: any): string {
+    const nested = product?.promoted_by_name;
+    const raw = String(
+      (nested && typeof nested === 'object' ? nested.type : '') ||
+        product?.promoted_by_type ||
+        product?.promoter_type ||
+        '',
+    )
+      .trim()
+      .toLowerCase();
+    if (raw === 'mediator') return 'Mediator';
+    if (raw === 'company') return 'Company';
+    return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '';
+  }
+
+  userSubmissionCount(product: any): number {
+    return Number(product?.user_submission_count ?? product?.submission_count ?? 0) || 0;
+  }
+
+  canOpenUserForm(product: any): boolean {
+    const max = Number(product?.max_submission_by_one);
+    if (!Number.isFinite(max) || max <= 0) {
+      return false;
+    }
+    return this.userSubmissionCount(product) < max;
   }
 
   productRefund(product: any): string {
@@ -600,14 +709,28 @@ export class Products {
     });
   }
   
-  promotedemoteMediatorProduct(product: any,status:number): void {
-    console.log(product);
-    this.apiService.promotedemoteMediatorProduct(this.token, {product_id: product.id,  status: status}).subscribe((res: any) => {
-      console.log(res);
-      this.getMediatorProducts(this.mediatorCurrentPage);
-      this.cdr.detectChanges();
-    },(error: any) => {
-      console.log(error);
+  promotedemoteMediatorProduct(product: any, status: number): void {
+    const payload: { product_id: any; status: number; less?: number } = {
+      product_id: product.id,
+      status,
+    };
+    if (status === 1) {
+      const less = promptPromoteLess(
+        product.mediator_less ?? product.promote_less ?? product.company_less ?? product.less,
+      );
+      if (less === null) {
+        return;
+      }
+      payload.less = less;
+    }
+    this.apiService.promotedemoteMediatorProduct(this.token, payload).subscribe({
+      next: () => {
+        this.getMediatorProducts(this.mediatorCurrentPage);
+        this.cdr.markForCheck();
+      },
+      error: (error: any) => {
+        alert(error?.error?.message || error?.message || 'Failed to update promotion status.');
+      },
     });
   }
 
@@ -634,8 +757,12 @@ export class Products {
   }
   
   form(p: any): void {
-    console.log(p);
-    this.router.navigate(['/form', p.promote_id]);
+    const promoteId = p?.promote_id ?? p?.promoteId;
+    if (promoteId == null || promoteId === '') {
+      alert('Form link is not available for this product yet.');
+      return;
+    }
+    this.router.navigate(['/form', promoteId]);
   }
 
   refundForm(p: any): void {

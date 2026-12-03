@@ -1,4 +1,4 @@
-import { afterNextRender, ChangeDetectorRef, Component, inject, OnDestroy, OnInit, PLATFORM_ID } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, inject, OnDestroy, OnInit, PLATFORM_ID, signal } from '@angular/core';
 import { isPlatformBrowser, NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { getTokenFromLocalStorage, ROUTES, STORAGE_KEYS,ENTITY_TYPE_IDS } from '../../constants';
@@ -66,6 +66,23 @@ const DEFAULT_ORDER_STATUS_FOR_USERS: OrderStatusCard[] = [
   { key: 'accepted_refunds', label: 'Accepted Submissions', count: 0, icon: 'fa-minus-circle', tone: 'gray' },
   { key: 'pending_refunds', label: 'Pending Submissions', count: 0, icon: 'fa-minus-circle', tone: 'gray' },
   { key: 'rejected_refunds', label: 'Rejected Submissions', count: 0, icon: 'fa-minus-circle', tone: 'gray' },
+];
+
+const DEFAULT_ORDER_STATUSES_FOR_ADMIN: OrderStatusCard[] = [
+  { key: 'companies_total', label: 'Companies', count: 0, icon: 'fa-building', tone: 'blue' },
+  { key: 'company_requests_pending', label: 'Pending Requests', count: 0, icon: 'fa-inbox', tone: 'purple' },
+  { key: 'companies_verified', label: 'Verified Companies', count: 0, icon: 'fa-check-circle', tone: 'green' },
+  { key: 'companies_paused', label: 'Paused Companies', count: 0, icon: 'fa-pause-circle', tone: 'gray' },
+  { key: 'mediators_total', label: 'Mediators', count: 0, icon: 'fa-handshake-o', tone: 'blue' },
+  { key: 'users_total', label: 'Users', count: 0, icon: 'fa-users', tone: 'purple' },
+  { key: 'products', label: 'Products', count: 0, icon: 'fa-cube', tone: 'blue' },
+  { key: 'active_promoted_products', label: 'Promoted Products', count: 0, icon: 'fa-check-circle', tone: 'green' },
+  { key: 'demoted_products', label: 'Demoted Products', count: 0, icon: 'fa-times-circle', tone: 'red' },
+  { key: 'form_submissions', label: 'Form Submissions', count: 0, icon: 'fa-file-text-o', tone: 'blue' },
+  { key: 'refund_submissions', label: 'Refund Submissions', count: 0, icon: 'fa-undo', tone: 'gray' },
+  { key: 'pending_refunds', label: 'Pending Refunds', count: 0, icon: 'fa-clock-o', tone: 'purple' },
+  { key: 'accepted_refunds', label: 'Accepted Refunds', count: 0, icon: 'fa-check', tone: 'green' },
+  { key: 'rejected_refunds', label: 'Rejected Refunds', count: 0, icon: 'fa-times-circle', tone: 'red' },
 ];
 
 const STATUS_COUNT_ALIASES: Record<string, string[]> = {
@@ -140,6 +157,14 @@ export class DashboardWelcome implements OnInit, OnDestroy {
     mediators_connected: 'Connected mediators',
     users_connected: 'Connected users',
     companies_connected: 'Companies with visible products',
+    companies_total: 'All companies on the platform',
+    companies_verified: 'Verified company accounts',
+    companies_unverified: 'Unverified company accounts',
+    companies_paused: 'Paused company accounts',
+    companies_rejected: 'Rejected company accounts',
+    company_requests_pending: 'Company role requests awaiting review',
+    mediators_total: 'Mediator accounts',
+    users_total: 'Member accounts',
     active_promoted_products: 'Currently promoted',
     demoted_products: 'Not currently promoted',
     mediator_promoted_products: 'Promoted by mediators',
@@ -162,15 +187,17 @@ export class DashboardWelcome implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef,
   ) {
     afterNextRender(() => {
-      this.initFromBrowser();
+      this.initFromBrowser(true);
     });
   }
 
   ngOnInit(): void {
-
     this.tokenObj = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ);
-    this.role = this.tokenObj?.user?.default_role ?? null;
-
+    const storedRole = getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE);
+    this.role = Number(storedRole ?? this.tokenObj?.user?.default_role ?? NaN);
+    if (Number.isNaN(this.role)) {
+      this.role = null;
+    }
 
     this.todayLabel = new Intl.DateTimeFormat('en-US', {
       weekday: 'long',
@@ -179,12 +206,12 @@ export class DashboardWelcome implements OnInit, OnDestroy {
       year: 'numeric',
     }).format(new Date());
 
-
     if (this.role === ENTITY_TYPE_IDS.COMPANY) {
       this.portalBadge = 'Brand Center overview';
       this.orderStatuses = DEFAULT_ORDER_STATUSES_FOR_COMPANIES;
     } else if (this.role === ENTITY_TYPE_IDS.ADMIN) {
       this.portalBadge = 'Enterprise overview';
+      this.orderStatuses = DEFAULT_ORDER_STATUSES_FOR_ADMIN;
     } else if (this.role === ENTITY_TYPE_IDS.USER) {
       this.portalBadge = 'Member Portal overview';
       this.orderStatuses = DEFAULT_ORDER_STATUS_FOR_USERS;
@@ -193,26 +220,38 @@ export class DashboardWelcome implements OnInit, OnDestroy {
       this.orderStatuses = DEFAULT_ORDER_STATUSES_FOR_MEDIATORS;
     }
     if (isPlatformBrowser(this.platformId)) {
-      this.initFromBrowser();
+      this.initFromBrowser(true);
     }
-    this.getDashboard();
   }
 
   ngOnDestroy(): void {}
 
-  private initFromBrowser(): void {
-    if (this.initialized || !isPlatformBrowser(this.platformId)) {
+  private initFromBrowser(loadDashboard = false): void {
+    if (!isPlatformBrowser(this.platformId)) {
       return;
     }
-    this.initialized = true;
 
     const data: any = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ);
     this.token = data?.token ?? null;
+    this.tokenObj = data;
+
+    const storedRole = getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE);
+    const nextRole = Number(storedRole ?? data?.user?.default_role ?? NaN);
+    if (!Number.isNaN(nextRole)) {
+      this.role = nextRole;
+      if (this.role === ENTITY_TYPE_IDS.ADMIN && !this.orderStatuses.length) {
+        this.orderStatuses = DEFAULT_ORDER_STATUSES_FOR_ADMIN;
+        this.portalBadge = 'Enterprise overview';
+      }
+    }
 
     const name = data?.user?.name?.trim() || data?.user?.email?.split('@')[0] || 'there';
     this.userName = name;
 
-   // 
+    if (loadDashboard && !this.initialized) {
+      this.initialized = true;
+      this.getDashboard();
+    }
   }
 
   getDashboard(): void {
@@ -235,13 +274,15 @@ export class DashboardWelcome implements OnInit, OnDestroy {
           orderStatuses: this.orderStatuses,
         });
         this.isLoading = false;
+        this.refreshHomeCards();
         this.loadHomeFeed();
-        this.cdr.detectChanges();
+        this.cdr.markForCheck();
       },
       error: (err: any) => {
         console.error('Dashboard data error:', err);
         this.isLoading = false;
-        this.cdr.detectChanges();
+        this.refreshHomeCards();
+        this.cdr.markForCheck();
       },
     });
   }
@@ -272,6 +313,15 @@ export class DashboardWelcome implements OnInit, OnDestroy {
 
   homeSubmissions: any[] = [];
   homeProducts: any[] = [];
+  homeCompanyRequests: any[] = [];
+  readonly homeMetricCards = signal<{ label: string; value: string; detail: string; icon: string; route: string; tone?: string }[]>([]);
+  readonly adminTrend = signal<{ label: string; submissions: number; refunds: number; companies: number }[]>([]);
+  readonly adminCompaniesByStatus = signal<{ key: string; label: string; count: number }[]>([]);
+  readonly adminRefundMix = signal<{ key: string; label: string; count: number }[]>([]);
+  readonly adminTopCompanies = signal<{ id: number; name: string; products: number; submissions: number; refunds: number }[]>([]);
+  readonly adminAnalyticsLoading = signal(false);
+  readonly adminTrendMetric = signal<'submissions' | 'refunds' | 'companies'>('submissions');
+  readonly heroStatCards = signal<{ label: string; value: string }[]>([]);
 
   protected get isCompany(): boolean {
     return Number(this.role) === ENTITY_TYPE_IDS.COMPANY;
@@ -279,6 +329,14 @@ export class DashboardWelcome implements OnInit, OnDestroy {
 
   protected get isUser(): boolean {
     return Number(this.role) === ENTITY_TYPE_IDS.USER;
+  }
+
+  protected get isMediator(): boolean {
+    return Number(this.role) === ENTITY_TYPE_IDS.MEDIATOR;
+  }
+
+  protected get isAdmin(): boolean {
+    return Number(this.role) === ENTITY_TYPE_IDS.ADMIN;
   }
 
   protected get greeting(): string {
@@ -292,8 +350,11 @@ export class DashboardWelcome implements OnInit, OnDestroy {
     if (this.isUser) {
       return 'Track your applications and find products with open sample slots.';
     }
-    if (Number(this.role) === ENTITY_TYPE_IDS.MEDIATOR) {
+    if (this.isMediator) {
       return 'Review product applications and keep your partner network moving.';
+    }
+    if (this.isAdmin) {
+      return 'Review company requests, monitor platform accounts, and keep operations moving.';
     }
     return 'Monitor submissions by product, spot reviews that need attention, and keep your campaigns moving.';
   }
@@ -302,11 +363,11 @@ export class DashboardWelcome implements OnInit, OnDestroy {
     if (this.isUser) {
       return this.greeting;
     }
-    if (Number(this.role) === ENTITY_TYPE_IDS.MEDIATOR) {
+    if (this.isMediator) {
       return 'Your partner activity, at a glance';
     }
-    if (Number(this.role) === ENTITY_TYPE_IDS.ADMIN) {
-      return 'Your network, at a glance';
+    if (this.isAdmin) {
+      return 'Platform control, at a glance';
     }
     return 'Your product performance, at a glance';
   }
@@ -315,7 +376,76 @@ export class DashboardWelcome implements OnInit, OnDestroy {
     return this.statusCount('form_submissions');
   }
 
-  protected get homeMetrics(): { label: string; value: string; detail: string; icon: string; route: string }[] {
+  protected get homeMetrics(): { label: string; value: string; detail: string; icon: string; route: string; tone?: string }[] {
+    if (this.isAdmin) {
+      const paid = this.statusCount('accepted_refunds');
+      const rejected = this.statusCount('rejected_refunds');
+      const pending = this.statusCount('pending_refunds');
+      const reviewed = paid + rejected;
+      const rate = reviewed ? Math.round((paid / reviewed) * 100) : 0;
+      return [
+        {
+          label: 'Companies',
+          value: this.formatMetric(this.statusCount('companies_total')),
+          detail: `${this.statusCount('companies_verified')} verified · ${this.statusCount('company_requests_pending')} pending`,
+          icon: 'fa-building',
+          route: '/companies',
+        },
+        {
+          label: 'Network',
+          value: this.formatMetric(this.statusCount('mediators_total')),
+          detail: `${this.statusCount('users_total')} members · ${this.statusCount('mediators_total')} mediators`,
+          icon: 'fa-handshake-o',
+          route: '/mediators',
+        },
+        {
+          label: 'Products',
+          value: this.formatMetric(this.statusCount('products')),
+          detail: `${this.statusCount('active_promoted_products')} promoted · ${this.statusCount('demoted_products')} demoted`,
+          icon: 'fa-cube',
+          route: '/companies',
+        },
+        {
+          label: 'Submissions',
+          value: this.formatMetric(this.statusCount('form_submissions')),
+          detail: `${this.statusCount('refund_submissions')} refunds · ${rate}% approval`,
+          icon: 'fa-file-text-o',
+          route: '/analytics-reports',
+        },
+        {
+          label: 'Pending refunds',
+          value: this.formatMetric(pending),
+          detail: 'Awaiting a refund decision',
+          icon: 'fa-clock-o',
+          route: '/analytics-reports',
+          tone: 'warning',
+        },
+        {
+          label: 'Accepted refunds',
+          value: this.formatMetric(paid),
+          detail: reviewed ? `${rate}% of reviewed refunds` : 'No reviewed refunds yet',
+          icon: 'fa-check-circle',
+          route: '/analytics-reports',
+          tone: 'success',
+        },
+        {
+          label: 'Rejected refunds',
+          value: this.formatMetric(rejected),
+          detail: reviewed ? `${100 - rate}% of reviewed refunds` : 'No reviewed refunds yet',
+          icon: 'fa-times-circle',
+          route: '/analytics-reports',
+          tone: 'danger',
+        },
+        {
+          label: 'Users',
+          value: this.formatMetric(this.statusCount('users_total')),
+          detail: 'Member accounts on the platform',
+          icon: 'fa-users',
+          route: '/users',
+        },
+      ];
+    }
+
     if (this.isUser) {
       const needs = this.statusCount('pending_refunds') + this.statusCount('rejected_refunds');
       return [
@@ -354,6 +484,42 @@ export class DashboardWelcome implements OnInit, OnDestroy {
     const rejected = this.statusCount('rejected_refunds');
     const reviewed = paid + rejected;
     const rate = reviewed ? Math.round((paid / reviewed) * 100) : 0;
+
+    if (this.isCompany) {
+      return [
+        {
+          label: 'Active products',
+          value: String(this.statusCount('active_promoted_products')),
+          detail: `${this.statusCount('products')} total listings`,
+          icon: 'fa-cube',
+          route: '/products',
+        },
+        {
+          label: 'Awaiting review',
+          value: String(this.statusCount('pending_refunds')),
+          detail: 'Refunds waiting for a decision',
+          icon: 'fa-clipboard',
+          route: '/submissions',
+        },
+        {
+          label: 'Accepted refunds',
+          value: String(paid),
+          detail: reviewed ? `${rate}% of reviewed refunds` : 'No reviewed refunds yet',
+          icon: 'fa-check-circle',
+          route: '/submissions',
+          tone: 'success',
+        },
+        {
+          label: 'Rejected refunds',
+          value: String(rejected),
+          detail: reviewed ? `${100 - rate}% of reviewed refunds` : 'No reviewed refunds yet',
+          icon: 'fa-times-circle',
+          route: '/submissions',
+          tone: 'danger',
+        },
+      ];
+    }
+
     return [
       {
         label: 'Active products',
@@ -433,6 +599,15 @@ export class DashboardWelcome implements OnInit, OnDestroy {
   }
 
   protected get quickLinks(): { label: string; route: string }[] {
+    if (this.isAdmin) {
+      return [
+        { label: 'Companies', route: '/companies' },
+        { label: 'Company Profile', route: '/company-profile' },
+        { label: 'Analytics', route: '/analytics-reports' },
+        { label: 'Mediators', route: '/mediators' },
+        { label: 'Users', route: '/users' },
+      ];
+    }
     if (this.isUser) {
       return [
         { label: 'Products', route: '/products' },
@@ -441,10 +616,11 @@ export class DashboardWelcome implements OnInit, OnDestroy {
         { label: 'Bank & UPI', route: '/bank-upi' },
       ];
     }
-    if (Number(this.role) === ENTITY_TYPE_IDS.MEDIATOR) {
+    if (this.isMediator) {
       return [
         { label: 'Companies', route: '/companies' },
         { label: 'Products', route: '/products' },
+        { label: 'Analytics', route: '/partner-analytics' },
       ];
     }
     return [
@@ -454,6 +630,16 @@ export class DashboardWelcome implements OnInit, OnDestroy {
       { label: 'Campaigns', route: '/campaigns' },
       { label: 'Analytics', route: '/analytics' },
     ];
+  }
+
+  protected requestCompanyName(row: any): string {
+    const company = row?.company;
+    const record = Array.isArray(company) ? company[0] : company;
+    return String(record?.name || record?.alias || record?.company_name || 'Company');
+  }
+
+  protected requestUserName(row: any): string {
+    return String(row?.user?.revo_user_name || row?.user?.revo_user_email || '—');
   }
 
   protected statusCount(key: string): number {
@@ -495,21 +681,117 @@ export class DashboardWelcome implements OnInit, OnDestroy {
     return Math.max(0, Number(product.order_limit || 0) - Number(product.submission_count || 0));
   }
 
+  protected formatMetric(value: number): string {
+    return new Intl.NumberFormat('en-IN').format(Number(value) || 0);
+  }
+
+  protected setAdminTrendMetric(metric: 'submissions' | 'refunds' | 'companies'): void {
+    this.adminTrendMetric.set(metric);
+  }
+
+  protected adminTrendValue(row: { submissions: number; refunds: number; companies: number }): number {
+    return Number(row[this.adminTrendMetric()] ?? 0);
+  }
+
+  protected get adminTrendTotal(): number {
+    return this.adminTrend().reduce((sum, row) => sum + this.adminTrendValue(row), 0);
+  }
+
+  protected adminBarHeight(value: number): number {
+    const max = Math.max(1, ...this.adminTrend().map((row) => this.adminTrendValue(row)));
+    return Math.max(value > 0 ? 8 : 4, (value / max) * 100);
+  }
+
+  protected adminMixShare(count: number, rows: { count: number }[]): number {
+    const total = rows.reduce((sum, row) => sum + Number(row.count || 0), 0);
+    return total ? (count / total) * 100 : 0;
+  }
+
+  protected adminMixTotal(rows: { count: number }[]): number {
+    return rows.reduce((sum, row) => sum + Number(row.count || 0), 0);
+  }
+
+  private refreshHomeCards(): void {
+    this.homeMetricCards.set(this.homeMetrics);
+    if (this.isAdmin) {
+      this.heroStatCards.set([
+        { label: 'Companies', value: this.formatMetric(this.statusCount('companies_total')) },
+        { label: 'Submissions', value: this.formatMetric(this.statusCount('form_submissions')) },
+        { label: 'Pending requests', value: this.formatMetric(this.statusCount('company_requests_pending')) },
+      ]);
+      return;
+    }
+    if (this.isCompany) {
+      this.heroStatCards.set([
+        {
+          label: 'Accepted refunds',
+          value: String(this.statusCount('accepted_refunds')),
+        },
+        {
+          label: 'Rejected refunds',
+          value: String(this.statusCount('rejected_refunds')),
+        },
+      ]);
+      return;
+    }
+    this.heroStatCards.set([
+      { label: 'My activity', value: String(this.activityCount) },
+    ]);
+  }
+
   private loadHomeFeed(): void {
     if (!this.token) {
+      return;
+    }
+    if (this.isAdmin) {
+      this.apiService.getCompanyRequests(this.token, 1).subscribe({
+        next: (res: any) => {
+          const rows = Array.isArray(res?.data?.data) ? res.data.data : [];
+          this.homeCompanyRequests = rows
+            .filter((row: any) => Number(row?.status ?? 0) === 0)
+            .slice(0, 8);
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.homeCompanyRequests = [];
+          this.cdr.markForCheck();
+        },
+      });
+      this.adminAnalyticsLoading.set(true);
+      this.apiService.getAdminAnalytics(this.token, '90').subscribe({
+        next: (res: any) => {
+          const payload = res?.data ?? {};
+          this.adminTrend.set(Array.isArray(payload.trend) ? payload.trend : []);
+          this.adminCompaniesByStatus.set(
+            Array.isArray(payload.companies_by_status) ? payload.companies_by_status : [],
+          );
+          this.adminRefundMix.set(Array.isArray(payload.refund_mix) ? payload.refund_mix : []);
+          this.adminTopCompanies.set(Array.isArray(payload.top_companies) ? payload.top_companies : []);
+          this.adminAnalyticsLoading.set(false);
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.adminTrend.set([]);
+          this.adminCompaniesByStatus.set([]);
+          this.adminRefundMix.set([]);
+          this.adminTopCompanies.set([]);
+          this.adminAnalyticsLoading.set(false);
+          this.cdr.markForCheck();
+        },
+      });
       return;
     }
     if (this.isCompany) {
       this.apiService.getCompanySubmissions(this.token, 1, 100).subscribe({
         next: (res: any) => {
           this.homeSubmissions = Array.isArray(res?.data?.data) ? res.data.data : [];
-          this.cdr.detectChanges();
+          this.cdr.markForCheck();
         },
       });
       this.apiService.getProductsByCompany(this.token, 1, undefined, 8).subscribe({
         next: (res: any) => {
           this.homeProducts = Array.isArray(res?.data?.data) ? res.data.data : [];
-          this.cdr.detectChanges();
+          this.cdr.markForCheck();
         },
       });
       return;
@@ -518,7 +800,7 @@ export class DashboardWelcome implements OnInit, OnDestroy {
       this.apiService.getUserProducts(this.token, 1, undefined, 8).subscribe({
         next: (res: any) => {
           this.homeProducts = Array.isArray(res?.data?.data) ? res.data.data : [];
-          this.cdr.detectChanges();
+          this.cdr.markForCheck();
         },
       });
     }
@@ -759,44 +1041,45 @@ export class DashboardWelcome implements OnInit, OnDestroy {
     }
 
     if (statuses && typeof statuses === 'object') {
-      if (this.role === ENTITY_TYPE_IDS.COMPANY) {
-      this.orderStatuses = DEFAULT_ORDER_STATUSES_FOR_COMPANIES.map((status) => ({
-          ...status,
-          count: this.readStatusCount(statuses, status.key),
-        }));
-      } else if (this.role === ENTITY_TYPE_IDS.USER) {
-        this.orderStatuses = DEFAULT_ORDER_STATUS_FOR_USERS.map((status) => ({
-          ...status,
-          count: this.readStatusCount(statuses, status.key),
-        }));
-      } else if (this.role === ENTITY_TYPE_IDS.MEDIATOR) {
-        this.orderStatuses = DEFAULT_ORDER_STATUSES_FOR_MEDIATORS.map((status) => ({
-          ...status,
-          count: this.readStatusCount(statuses, status.key),
-        }));
-      }
+      this.mapOrderStatusesFromSource(statuses);
       this.syncHeroStatsFromStatuses();
       return;
     }
 
     const statusCounts = data.status_counts ?? data.statusCounts ?? data.counts ?? data;
-    if (this.role === ENTITY_TYPE_IDS.COMPANY) {
+    this.mapOrderStatusesFromSource(statusCounts);
+    this.syncHeroStatsFromStatuses();
+  }
+
+  private mapOrderStatusesFromSource(source: any): void {
+    const role = Number(this.role);
+    if (role === ENTITY_TYPE_IDS.COMPANY) {
       this.orderStatuses = DEFAULT_ORDER_STATUSES_FOR_COMPANIES.map((status) => ({
         ...status,
-        count: this.readStatusCount(statusCounts, status.key),
+        count: this.readStatusCount(source, status.key),
       }));
-    } else if (this.role === ENTITY_TYPE_IDS.USER) {
+      return;
+    }
+    if (role === ENTITY_TYPE_IDS.USER) {
       this.orderStatuses = DEFAULT_ORDER_STATUS_FOR_USERS.map((status) => ({
         ...status,
-        count: this.readStatusCount(statusCounts, status.key),
+        count: this.readStatusCount(source, status.key),
       }));
-    } else if (this.role === ENTITY_TYPE_IDS.MEDIATOR) {
+      return;
+    }
+    if (role === ENTITY_TYPE_IDS.MEDIATOR) {
       this.orderStatuses = DEFAULT_ORDER_STATUSES_FOR_MEDIATORS.map((status) => ({
         ...status,
-        count: this.readStatusCount(statusCounts, status.key),
+        count: this.readStatusCount(source, status.key),
+      }));
+      return;
+    }
+    if (role === ENTITY_TYPE_IDS.ADMIN) {
+      this.orderStatuses = DEFAULT_ORDER_STATUSES_FOR_ADMIN.map((status) => ({
+        ...status,
+        count: this.readStatusCount(source, status.key),
       }));
     }
-    this.syncHeroStatsFromStatuses();
   }
 
   private syncHeroStatsFromStatuses(): void {

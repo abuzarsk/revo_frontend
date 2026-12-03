@@ -24,8 +24,12 @@
           <div>
             <h2>{{ selected.id }}</h2>
             <p>
-              {{ selected.product_name || 'Product' }} · {{ selected.company_name || 'Company' }} · by
-              {{ selected.revo_user_name || 'Member' }}
+              {{ selected.product_name || 'Product' }}
+              · Promoted by {{ promotedByLabel(selected) }}
+              @if (promoterTypeLabel(selected)) {
+                ({{ promoterTypeLabel(selected) }})
+              }
+              · by {{ selected.revo_user_name || 'Member' }}
             </p>
           </div>
           <span class="cp-badge" [ngClass]="badgeFor(selected.status)">{{ labelFor(selected.status) }}</span>
@@ -225,10 +229,10 @@
         <table class="cp-table">
           <thead>
             <tr>
-              <th>ID</th>
               <th>Product</th>
               <th>Member</th>
-              <th>Company</th>
+              <th>Channel</th>
+              <th>Promoted by</th>
               <th>Status</th>
               <th>Screenshot</th>
               <th>Updated</th>
@@ -238,10 +242,15 @@
           <tbody>
             @for (row of rows; track row.id) {
               <tr>
-                <td class="cp-id">{{ row.id }}</td>
                 <td>{{ row.product_name || '—' }}</td>
                 <td>{{ row.revo_user_name || '—' }}</td>
-                <td>{{ row.company_name || '—' }}</td>
+                <td>{{ channelLabel(row) }}</td>
+                <td>
+                  <strong>{{ promotedByLabel(row) }}</strong>
+                  @if (promoterTypeLabel(row); as promoterType) {
+                    <span class="cp-when" style="display:block">{{ promoterType }}</span>
+                  }
+                </td>
                 <td>
                   <span class="cp-badge" [ngClass]="badgeFor(row.status)">{{ labelFor(row.status) }}</span>
                 </td>

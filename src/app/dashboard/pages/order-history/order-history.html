@@ -130,7 +130,7 @@
                 <div class="oh-row__actions">
                   @if (canRequestRefund(order)) {
                     <button type="button" class="oh-action-pill oh-action-pill--primary" (click)="refundSubmission(order)">
-                      Refund
+                      {{ order.refundAcceptStatus === 2 ? 'Apply for Refund' : 'Refund' }}
                     </button>
                   }
                   @if (canViewRefund(order)) {

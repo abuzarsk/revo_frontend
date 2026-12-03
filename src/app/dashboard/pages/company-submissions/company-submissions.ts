@@ -19,6 +19,9 @@ interface SubmissionRow {
   promote_id?: string | number;
   product_name: string;
   company_name: string;
+  promoted_by: string;
+  promoter_type: string;
+  submission_channel: string;
   revo_user_name: string;
   status: SubmissionStatus;
   created_on: string;
@@ -154,8 +157,19 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   }
 
   isViewOnly(row: SubmissionRow): boolean {
-    const status = String(row.status || '').toLowerCase();
-    return status === 'paid' || status === 'refunded';
+    return !this.needsAction(row);
+  }
+
+  promotedByLabel(row: SubmissionRow): string {
+    return row.promoted_by?.trim() || '—';
+  }
+
+  promoterTypeLabel(row: SubmissionRow): string {
+    return row.promoter_type?.trim() || '';
+  }
+
+  channelLabel(row: SubmissionRow): string {
+    return row.submission_channel?.trim() || '—';
   }
 
   hasReview(row: SubmissionRow): boolean {
@@ -414,7 +428,7 @@ export class CompanySubmissions implements OnInit, OnDestroy {
         next: (res: any) => {
           const payload = res?.data ?? {};
           const items = Array.isArray(payload.data) ? payload.data : [];
-          this.rows = items;
+          this.rows = items.map((row: any) => this.normalizeRow(row));
           this.products = Array.isArray(payload.products) ? payload.products : [];
           const counts = payload.counts ?? {};
           this.counts = {
@@ -454,6 +468,39 @@ export class CompanySubmissions implements OnInit, OnDestroy {
     }
     this.reviewImageFile = null;
     this.reviewImagePreview = null;
+  }
+
+  private normalizeRow(row: any): SubmissionRow {
+    const status = String(row?.status || 'submitted').toLowerCase() as SubmissionStatus;
+    return {
+      id: row?.id ?? '',
+      product_id: row?.product_id ?? '',
+      promote_id: row?.promote_id,
+      product_name: String(row?.product_name || ''),
+      company_name: String(row?.company_name || ''),
+      promoted_by: String(row?.promoted_by || '').trim(),
+      promoter_type: String(row?.promoter_type || '').trim(),
+      submission_channel: String(row?.submission_channel || '').trim(),
+      revo_user_name: String(row?.revo_user_name || ''),
+      status: ['submitted', 'under_review', 'approved', 'rejected', 'paid'].includes(status)
+        ? status
+        : 'submitted',
+      created_on: String(row?.created_on || ''),
+      updated_on: String(row?.updated_on || ''),
+      submission: row?.submission,
+      form_json: row?.form_json,
+      refund_submission_id: row?.refund_submission_id ?? null,
+      refund_submission: row?.refund_submission,
+      refund_form_json: row?.refund_form_json,
+      refund_accept_reject_remark: String(row?.refund_accept_reject_remark || ''),
+      refund_screenshot: String(row?.refund_screenshot || row?.refund_accept_reject_screenshot || ''),
+      refund_accept_reject_screenshot: String(
+        row?.refund_accept_reject_screenshot || row?.refund_screenshot || '',
+      ),
+      product_price: row?.product_price ?? null,
+      less: row?.less ?? null,
+      expected_price: row?.expected_price ?? null,
+    };
   }
 
   private parseObject(value: unknown): Record<string, unknown> {

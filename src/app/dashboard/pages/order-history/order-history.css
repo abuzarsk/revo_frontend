@@ -646,13 +646,14 @@
 }
 
 .oh-action-pill--primary {
-  border: 1px solid #a5b4fc;
-  background: #eef2ff;
-  color: #6d4aff;
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, #9a78ff 0%, #6d45f3 100%);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(109, 69, 243, 0.25);
 }
 
 .oh-action-pill--primary:hover {
-  background: #e0e7ff;
+  background: linear-gradient(135deg, #5b3df0 0%, #6d4aff 100%);
 }
 
 .oh-action-pill--secondary {

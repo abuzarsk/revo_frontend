@@ -9,6 +9,7 @@ import {
   STORAGE_KEYS,
 } from '../../../../constants/app.constants';
 import { Apiservice } from '../../../../services/apiservice';
+import { workspaceLabel } from '../member/member-role';
 
 type Metric = 'submissions' | 'orders' | 'refunds';
 type Listing = 'active' | 'archived';
@@ -66,6 +67,7 @@ interface ProductRecord {
   styleUrls: ['../company-portal/company-portal.css'],
 })
 export class CompanyAnalytics implements OnInit {
+  protected readonly workspaceLabel = workspaceLabel;
   period = 'all';
   metric: Metric = 'submissions';
   loading = true;
@@ -385,8 +387,23 @@ export class CompanyAnalytics implements OnInit {
     return {
       id: String(row.id ?? ''),
       createdOn: String(row.created_on || row.updated_on || ''),
-      expected: Number(row.expected_price) || 0,
+      // Refund amount = product amount − less
+      expected: this.refundAmount(row),
     };
+  }
+
+  /** Refund amount = product amount − less. */
+  private refundAmount(row: any): number {
+    const expected = Number(row?.expected_price);
+    if (Number.isFinite(expected)) {
+      return expected;
+    }
+    const price = Number(row?.product_price);
+    if (!Number.isFinite(price)) {
+      return 0;
+    }
+    const less = Number(row?.less);
+    return Math.round((price - (Number.isFinite(less) ? less : 0)) * 100) / 100;
   }
 
   private toProduct(row: any): ProductRecord {

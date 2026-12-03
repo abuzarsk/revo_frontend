@@ -120,6 +120,16 @@
           {{ totalSubmissions }}
           {{ totalSubmissions === 1 ? 'submission' : 'submissions' }}
         </span>
+        <button
+          *ngIf="showExcelDownload"
+          type="button"
+          class="button button--secondary button--excel"
+          [disabled]="excelDownloading"
+          (click)="downloadSubmissionExcel()"
+        >
+          <i class="fa fa-file-excel-o" aria-hidden="true"></i>
+          {{ excelDownloading ? 'Downloading…' : 'Download Excel' }}
+        </button>
       </div>
     </header>
 
@@ -133,93 +143,191 @@
 
     <div class="section-body" *ngIf="!loading && !loadError">
       <div
-        class="submission-accordion"
+        class="table-wrap table-wrap--horizontal"
         *ngIf="submissions.length; else noSubmissions"
       >
-        <article
-          *ngFor="let s of submissions; index as i"
-          class="submission-item"
-          [class.submission-item--expanded]="isExpanded(s, i)"
-        >
-          <div class="submission-item__header">
-            <button
-              type="button"
-              class="submission-item__toggle"
-              (click)="toggleExpanded(s, i)"
-              [attr.aria-expanded]="isExpanded(s, i)"
-              [attr.aria-controls]="'submission-panel-' + i"
-            >
-              <span class="submission-item__index">{{ rowNumber(i) }}</span>
-              <div class="submission-item__summary">
-                <span class="submitter-name">{{
-                  s.revo_user_name || s.user?.name || 'N/A'
-                }}</span>
-                <span class="submission-item__date">{{
-                  (s.created_on || s.updated_at || s.submitted_at) | date: 'medium'
-                }}</span>
-              </div>
-              <span class="submission-item__meta">
-                {{ getFieldCount(s) }}
-                {{ getFieldCount(s) === 1 ? 'field' : 'fields' }}
-              </span>
-              <i
-                class="fa submission-item__chevron"
-                [class.fa-chevron-up]="isExpanded(s, i)"
-                [class.fa-chevron-down]="!isExpanded(s, i)"
-                aria-hidden="true"
-              ></i>
-            </button>
-            <div class="submission-item__header-actions" *ngIf="showActionsColumn">
-              <button
-                type="button"
-                class="button button--secondary button--sm"
-                *ngIf="canRequestRefund(s)"
-                (click)="refundSubmission(s)"
+        <table class="data-table submissions-data-table submissions-data-table--wide">
+          <thead>
+            <tr>
+              <th class="col-meta">#</th>
+              <th class="col-meta">Submitter</th>
+              <th class="col-meta">Submitted</th>
+              <th class="col-meta" *ngIf="!isRefundSubmission">Refund</th>
+              <th class="col-meta" *ngIf="!isRefundSubmission">Refund status</th>
+              <th class="col-meta">Less</th>
+              <th
+                *ngFor="let col of formFieldColumns"
+                [title]="col.label"
+                class="submission-head submission-head--form"
               >
-                Refund
-              </button>
-              <button
-                type="button"
-                class="button button--secondary button--sm"
-                *ngIf="canViewRefund(s)"
-                (click)="viewRefundSubmission(s)"
+                {{ col.label }}
+              </th>
+              <th
+                *ngFor="let col of refundFieldColumns"
+                [title]="col.label"
+                class="submission-head submission-head--refund"
               >
-                View refund
-              </button>
-            </div>
-          </div>
-
-          <div
-            class="submission-item__body"
-            *ngIf="isExpanded(s, i)"
-            [id]="'submission-panel-' + i"
-            role="region"
-          >
-            <div
-              class="submission-fields"
-              *ngIf="$any(s.submission) | keyvalue as fields"
-            >
-              <div class="submission-field" *ngFor="let field of fields">
-                <span class="submission-field__label">
-                  {{ $any(field.value)?.label || field.key }}
+                {{ col.label }}
+              </th>
+              <th *ngIf="showRefundReviewColumn" class="col-meta">Refund actions</th>
+              <th *ngIf="showActionsColumn" class="col-meta">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of submissions; index as i">
+              <td class="col-meta">{{ rowNumber(i) }}</td>
+              <td class="col-meta">{{ s.revo_user_name || s.user?.name || '—' }}</td>
+              <td class="col-meta">
+                {{ (s.created_on || s.updated_at || s.submitted_at) | date: 'medium' }}
+              </td>
+              <td class="col-meta" *ngIf="!isRefundSubmission">
+                <span
+                  class="submission-refund-pill"
+                  [class.submission-refund-pill--zero]="getRefundSubmissionCount(s) === 0"
+                >
+                  {{ getRefundSubmissionCount(s) }}
                 </span>
-                <span class="submission-field__value">
-                  <ng-container
-                    *ngIf="
-                      $any(field.value)?.value !== undefined;
-                      else rawValue
-                    "
+              </td>
+              <td class="col-meta" *ngIf="!isRefundSubmission">
+                <span
+                  class="refund-status-pill"
+                  [attr.data-status]="getRefundStatusKey(s)"
+                >
+                  {{ getRefundStatusLabel(s) }}
+                </span>
+              </td>
+              <td class="col-meta">{{ submissionLessLabel(s) }}</td>
+              <td
+                *ngFor="let col of formFieldColumns"
+                [title]="getSubmissionColumnValue(s, col)"
+                class="submission-cell submission-cell--form"
+              >
+                {{ getSubmissionColumnValue(s, col) }}
+              </td>
+              <td
+                *ngFor="let col of refundFieldColumns"
+                [title]="getSubmissionColumnValue(s, col)"
+                class="submission-cell submission-cell--refund"
+              >
+                {{ getSubmissionColumnValue(s, col) }}
+              </td>
+              <td *ngIf="showRefundReviewColumn" class="cell-actions col-meta">
+                <div class="refund-decision" *ngIf="isRefundAccepted(s)">
+                  <span class="refund-decision__status refund-decision__status--accepted">
+                    Accepted
+                  </span>
+                  <a
+                    *ngIf="getRefundAcceptRejectScreenshotUrl(s) as screenshotUrl"
+                    class="refund-decision__screenshot"
+                    [href]="screenshotUrl"
+                    target="_blank"
+                    rel="noopener"
                   >
-                    {{ formatValue($any(field.value).value) }}
-                  </ng-container>
-                  <ng-template #rawValue>
-                    {{ formatValue(field.value) }}
-                  </ng-template>
+                    <img [src]="screenshotUrl" alt="Refund accept screenshot" />
+                  </a>
+                  <span
+                    class="refund-decision__remark"
+                    [title]="getRefundAcceptRejectRemark(s)"
+                  >
+                    {{ getRefundAcceptRejectRemark(s) }}
+                  </span>
+                </div>
+
+                <div class="refund-decision" *ngIf="isRefundRejected(s)">
+                  <span class="refund-decision__status refund-decision__status--rejected">
+                    {{ getRefundAcceptStatusLabel(s) }}
+                  </span>
+                  <span
+                    class="refund-decision__remark"
+                    [title]="getRefundAcceptRejectRemark(s)"
+                  >
+                    {{ getRefundAcceptRejectRemark(s) }}
+                  </span>
+                </div>
+
+                <div class="refund-review-actions" *ngIf="canReviewRefund(s)">
+                  <button
+                    type="button"
+                    class="button button--success button--sm"
+                    [disabled]="isRefundReviewUpdating(s)"
+                    (click)="acceptRefund(s)"
+                  >
+                    Accept Refund
+                  </button>
+                  <button
+                    type="button"
+                    class="button button--danger button--sm"
+                    [disabled]="isRefundReviewUpdating(s)"
+                    (click)="rejectRefund(s)"
+                  >
+                    Reject Refund
+                  </button>
+                </div>
+
+                <span
+                  *ngIf="
+                    !isRefundAccepted(s) &&
+                    !isRefundRejected(s) &&
+                    !canReviewRefund(s)
+                  "
+                >
+                  —
                 </span>
-              </div>
-            </div>
-          </div>
-        </article>
+              </td>
+              <td *ngIf="showActionsColumn" class="cell-actions col-meta">
+                <div *ngIf="isRefundPending(s)" class="refund-pending">
+                  Refund pending
+                </div>
+
+                <div *ngIf="isRefundAccepted(s) || isRefundRejected(s)">
+                  <div class="refund-decision" *ngIf="isRefundAccepted(s)">
+                    <span class="refund-decision__status refund-decision__status--accepted">
+                      Accepted
+                    </span>
+                    <a
+                      *ngIf="getRefundAcceptRejectScreenshotUrl(s) as screenshotUrl"
+                      class="refund-decision__screenshot"
+                      [href]="screenshotUrl"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      <img [src]="screenshotUrl" alt="Refund accept screenshot" />
+                    </a>
+                    <span
+                      class="refund-decision__remark"
+                      [title]="getRefundAcceptRejectRemark(s)"
+                    >
+                      {{ getRefundAcceptRejectRemark(s) }}
+                    </span>
+                  </div>
+
+                  <div class="refund-decision" *ngIf="isRefundRejected(s)">
+                    <span class="refund-decision__status refund-decision__status--rejected">
+                      {{ getRefundAcceptStatusLabel(s) }}
+                    </span>
+                    <span
+                      class="refund-decision__remark"
+                      [title]="getRefundAcceptRejectRemark(s)"
+                    >
+                      {{ getRefundAcceptRejectRemark(s) }}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="button button--primary button--sm"
+                  *ngIf="canRequestRefund(s)"
+                  (click)="refundSubmission(s)"
+                >
+                  {{ isRefundRejected(s) ? 'Apply for Refund' : 'Refund' }}
+                </button>
+
+                <span *ngIf="!canRequestRefund(s) && !canViewRefund(s) && !isRefundPending(s) && !isRefundAccepted(s) && !isRefundRejected(s)">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <ng-container
@@ -247,4 +355,69 @@
       </ng-template>
     </div>
   </section>
+
+  <div class="refund-review-overlay" *ngIf="showRefundReviewOverlay">
+    <div class="refund-review-overlay-backdrop" (click)="closeRefundReviewOverlay()"></div>
+    <div class="refund-review-modal" (click)="$event.stopPropagation()">
+      <div class="refund-review-modal-header">
+        <h2 class="refund-review-modal-title">{{ refundReviewOverlayTitle }}</h2>
+        <button
+          type="button"
+          class="refund-review-modal-close"
+          (click)="closeRefundReviewOverlay()"
+          [disabled]="refundReviewSubmitting"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div class="refund-review-modal-body">
+        <div class="form-row" *ngIf="refundReviewAction === 'accept'">
+          <label for="refund-review-image">Upload image</label>
+          <input
+            id="refund-review-image"
+            type="file"
+            accept="image/*"
+            (change)="onRefundReviewImageSelected($event)"
+            [disabled]="refundReviewSubmitting"
+          />
+          <div class="photo-preview" *ngIf="refundReviewImagePreview">
+            <img [src]="refundReviewImagePreview" alt="Selected image preview" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label for="refund-review-remark">Remark</label>
+          <textarea
+            id="refund-review-remark"
+            rows="4"
+            placeholder="Enter your remark"
+            [(ngModel)]="refundReviewRemark"
+            [disabled]="refundReviewSubmitting"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="refund-review-modal-footer">
+        <button
+          type="button"
+          class="button button--secondary"
+          (click)="closeRefundReviewOverlay()"
+          [disabled]="refundReviewSubmitting"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="button"
+          [class.button--success]="refundReviewAction === 'accept'"
+          [class.button--danger]="refundReviewAction === 'reject'"
+          (click)="submitRefundReview()"
+          [disabled]="refundReviewSubmitting"
+        >
+          {{ refundReviewSubmitting ? 'Submitting…' : refundReviewOverlayTitle }}
+        </button>
+      </div>
+    </div>
+  </div>
 </div>

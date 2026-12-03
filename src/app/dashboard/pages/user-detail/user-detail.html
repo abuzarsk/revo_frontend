@@ -1,0 +1,150 @@
+<div class="ud-page">
+  <header class="ud-intro">
+    <p class="ud-crumbs">
+      <a [routerLink]="connectedUsersRoute">Connected Users</a>
+      <i class="fa fa-angle-right" aria-hidden="true"></i>
+      <span class="is-current">{{ user?.revo_user_name || 'User detail' }}</span>
+    </p>
+    <div class="ud-header">
+      <div class="ud-profile" *ngIf="user">
+        <div class="ud-avatar">{{ initials() }}</div>
+        <div>
+          <h1>{{ user.revo_user_name || 'User' }}</h1>
+          <p>{{ user.revo_user_email || '—' }}</p>
+          <p class="ud-meta">
+            <span *ngIf="user.revo_user_phone">{{ user.revo_user_phone }}</span>
+            <span
+              class="ud-connect-pill"
+              [class.ud-connect-pill--blocked]="connectStatus === 3"
+              [class.ud-connect-pill--connected]="connectStatus === 1"
+            >
+              {{ connectStatus === 3 ? 'Blocked' : connectStatus === 1 ? 'Connected' : 'Disconnected' }}
+            </span>
+            <span *ngIf="connectNote">{{ connectNote }}</span>
+          </p>
+        </div>
+      </div>
+      <a class="ud-back" [routerLink]="connectedUsersRoute">Back to list</a>
+    </div>
+  </header>
+
+  <p class="ud-state" *ngIf="loading">Loading submissions…</p>
+  <p class="ud-state ud-state--error" *ngIf="!loading && error">{{ error }}</p>
+
+  <section class="ud-panel" *ngIf="!loading && !error">
+    <div class="ud-toolbar">
+      <div>
+        <h2 class="ud-section-title">All submissions</h2>
+        <p class="ud-lede">Product name with submission and refund status for this user.</p>
+      </div>
+      <div class="ud-toolbar__right">
+        <span class="ud-count" *ngIf="total">{{ total }}</span>
+        <select
+          class="ud-select"
+          [(ngModel)]="productFilter"
+          (ngModelChange)="onProductChange()"
+          aria-label="Filter product"
+        >
+          <option value="all">All products</option>
+          <option *ngFor="let product of products" [value]="'' + product.id">
+            {{ product.name }}
+          </option>
+        </select>
+      </div>
+    </div>
+
+    <p class="ud-empty" *ngIf="!rows.length">No submissions from this user yet.</p>
+
+    <div class="ud-table-wrap" *ngIf="rows.length">
+      <table class="ud-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Order Id</th>
+            <th>Submitted</th>
+            <th>Submission status</th>
+            <th>Refund status</th>
+            <th>Channel</th>
+            <th>Promoted by</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let row of rows">
+            <tr>
+              <td class="ud-product">
+                <strong>{{ row.product_name || '—' }}</strong>
+              </td>
+              <td>{{ row.order_id || '—' }}</td>
+              <td>{{ row.created_on | date: 'd MMM y, h:mm a' }}</td>
+              <td>
+                <span
+                  class="ud-status"
+                  [attr.data-status]="submissionStatusKey(row)"
+                >
+                  {{ submissionStatusLabel(row) }}
+                </span>
+              </td>
+              <td>
+                <span
+                  class="ud-status"
+                  [attr.data-status]="refundStatusKey(row)"
+                >
+                  {{ refundStatusLabel(row) }}
+                </span>
+              </td>
+              <td>
+                <span
+                  class="ud-channel"
+                  [class.ud-channel--mediator]="channelLabel(row) === 'Via Mediator'"
+                >
+                  {{ channelLabel(row) }}
+                </span>
+              </td>
+              <td class="ud-promoted-by">
+                <strong>{{ row.promoted_by || '—' }}</strong>
+                <span class="ud-type" *ngIf="row.promoter_type">{{ row.promoter_type }}</span>
+              </td>
+              <td class="is-right">
+                <button type="button" class="ud-link" (click)="toggleExpanded(row)">
+                  {{ expandedId === row.id ? 'Hide submissions' : 'View submissions' }}
+                </button>
+              </td>
+            </tr>
+            <tr class="ud-answers-row" *ngIf="expandedId === row.id">
+              <td colspan="8">
+                <div class="ud-answers">
+                  <article *ngFor="let field of fieldsFor(row)">
+                    <p class="ud-answer-label">{{ field.label }}</p>
+                    <a
+                      *ngIf="field.image && field.value"
+                      [href]="field.value"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      <img [src]="field.value" [alt]="field.label" />
+                    </a>
+                    <p *ngIf="!field.image">{{ field.value || '—' }}</p>
+                  </article>
+                </div>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="ud-pager" *ngIf="total > 0">
+      <span>Showing {{ showingFrom }}–{{ showingTo }} of {{ total }}</span>
+      <div class="ud-pager__controls">
+        <button type="button" [disabled]="page <= 1" (click)="goToPage(page - 1)">
+          Previous
+        </button>
+        <span>Page {{ page }} of {{ lastPage }}</span>
+        <button type="button" [disabled]="page >= lastPage" (click)="goToPage(page + 1)">
+          Next
+        </button>
+      </div>
+    </div>
+  </section>
+</div>

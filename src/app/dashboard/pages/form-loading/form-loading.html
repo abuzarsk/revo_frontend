@@ -18,6 +18,15 @@
     <section class="dashboard-section">
       <div class="section-header">
         <div class="header-left">
+          <button
+            *ngIf="isLoggedIn"
+            type="button"
+            class="back-button"
+            (click)="goBackToProducts()"
+          >
+            <i class="fa fa-arrow-left" aria-hidden="true"></i>
+            Back
+          </button>
           <div class="header-titles">
             <h2 class="section-title">{{ isRefundForm ? 'Refund' : 'Product' }} form</h2>
             <p class="section-subtitle" *ngIf="showGuestSteps">
@@ -65,58 +74,55 @@
 
   <div class="product-summary-card" *ngIf="!productLoading() && hasSummaryDetails">
     <div class="summary-media">
-      <div class="summary-media-block">
-        <span class="meta-label">Product photo</span>
-        <img
-          *ngIf="productPhotoUrl"
-          [src]="productPhotoUrl"
-          [alt]="productDisplayName"
-          class="product-photo"
-        />
-        <div class="product-photo-placeholder" *ngIf="!productPhotoUrl" aria-hidden="true">
-          <span>{{ productDisplayName.charAt(0) | uppercase }}</span>
-        </div>
+      <img
+        *ngIf="productPhotoUrl"
+        [src]="productPhotoUrl"
+        [alt]="productDisplayName"
+        class="product-photo"
+      />
+      <div class="product-photo-placeholder" *ngIf="!productPhotoUrl" aria-hidden="true">
+        <span>{{ productDisplayName.charAt(0) | uppercase }}</span>
       </div>
     </div>
 
     <div class="product-meta">
-      <div class="meta-grid">
-        <div class="meta-item">
-          <span class="meta-label">Name</span>
-          <span class="meta-value">{{ productDisplayName }}</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Brand name</span>
-          <span class="meta-value">{{ productBrandName }}</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Is multiple submission by one</span>
-          <span class="meta-value">{{ isMultipleSubmissionByOne }}</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Max submission by one</span>
-          <span class="meta-value">{{ maxSubmissionByOne }}</span>
-        </div>
-        <div class="meta-item meta-item--company">
-          <span class="meta-label">Company name</span>
-          <div class="company-name-row">
-            <img
-              *ngIf="companyLogoUrl"
-              [src]="companyLogoUrl"
-              [alt]="companyDisplayName"
-              class="company-logo-inline"
-            />
-            <div
-              class="company-logo-inline company-logo-inline--placeholder"
-              *ngIf="!companyLogoUrl"
-              aria-hidden="true"
-            >
-              {{ companyDisplayName.charAt(0) | uppercase }}
-            </div>
-            <span class="meta-value">{{ companyDisplayName }}</span>
-          </div>
-        </div>
+      <h3 class="product-title">{{ productDisplayName }}</h3>
+      <div class="product-meta__chips">
+        <span class="meta-chip" *ngIf="productBrandName && productBrandName !== '—'">
+          {{ productBrandName }}
+        </span>
+        <span class="meta-chip meta-chip--company" *ngIf="companyDisplayName && companyDisplayName !== '—'">
+          <img
+            *ngIf="companyLogoUrl"
+            [src]="companyLogoUrl"
+            [alt]=""
+            class="company-logo-inline"
+          />
+          <span
+            class="company-logo-inline company-logo-inline--placeholder"
+            *ngIf="!companyLogoUrl"
+            aria-hidden="true"
+          >
+            {{ companyDisplayName.charAt(0) | uppercase }}
+          </span>
+          {{ companyDisplayName }}
+        </span>
+        <span class="meta-chip meta-chip--less" *ngIf="promoteLessLabel">
+          Less {{ promoteLessLabel }}
+        </span>
       </div>
+      <a
+        *ngIf="productLink"
+        class="product-meta__link"
+        [href]="productLink"
+        target="_blank"
+        rel="noopener"
+      >
+        Open product link
+      </a>
+      <p class="product-meta__note" *ngIf="isMultipleSubmissionByOne === 'Yes'">
+        Up to {{ maxSubmissionByOne }} submission{{ maxSubmissionByOne === '1' ? '' : 's' }} allowed
+      </p>
     </div>
   </div>
 
@@ -144,13 +150,17 @@
   <div class="preview-main" *ngIf="!isLoading() && formLoaded() && !maxlimitreached()">
     <ng-container *ngIf="formDef$ | async as form">
       <div class="preview-card">
-        <!-- <h1 class="preview-title" >{{ form.title }}</h1> -->
+        <header class="preview-card__head">
+          <p class="preview-card__eyebrow">{{ isRefundForm ? 'Refund form' : 'Submission form' }}</p>
+          <h1 class="preview-title">{{ formTitle(form) }}</h1>
+        </header>
 
         <form class="preview-form" (submit)="$event.preventDefault(); onSubmit()">
           <ng-container *ngFor="let el of form.elements">
           <ng-container [ngSwitch]="el.type">
             <ng-container *ngSwitchCase="'heading'">
               <h2
+                *ngIf="!isFormNameHeading(el)"
                 class="heading"
                 [ngStyle]="{
                   'font-size.px': el.styles?.fontSize,
@@ -163,7 +173,7 @@
             </ng-container>
 
             <ng-container *ngSwitchCase="'divider'">
-              <hr />
+              <hr class="form-divider" *ngIf="!isFixedDivider(el)" />
             </ng-container>
 
             <ng-container *ngSwitchCase="'image'">
@@ -177,110 +187,125 @@
             <ng-container *ngSwitchCase="'button'"></ng-container>
 
             <ng-container *ngSwitchCase="'text'">
-              <label class="field-label">
-                {{ el.label }}
-                <span *ngIf="el.required" class="required">*</span>
-              </label>
-              <input
-                type="text"
-                class="field-input"
-                [class.error]="hasErrors(el.id)"
-                [placeholder]="el.placeholder"
-                [value]="getFieldValue(el.id).value"
-                [disabled]="hasSubmission()"
-                (input)="setFieldValue(el.id, $any($event.target).value)"
-                (blur)="onFieldBlur(el.id)"
-              />
-              <p class="error-text" *ngFor="let error of getErrors(el.id)">
-                {{ error }}
-              </p>
+              <div class="field-group">
+                <label class="field-label" [attr.for]="el.id">
+                  {{ el.label }}
+                  <span *ngIf="el.required" class="required">*</span>
+                </label>
+                <input
+                  [id]="el.id"
+                  type="text"
+                  class="field-input"
+                  [class.error]="hasErrors(el.id)"
+                  [placeholder]="el.placeholder"
+                  [value]="getFieldValue(el.id).value"
+                  [disabled]="hasSubmission()"
+                  (input)="setFieldValue(el.id, $any($event.target).value)"
+                  (blur)="onFieldBlur(el.id)"
+                />
+                <p class="error-text" *ngFor="let error of getErrors(el.id)">
+                  {{ error }}
+                </p>
+              </div>
             </ng-container>
 
             <ng-container *ngSwitchCase="'email'">
-              <label class="field-label">
-                {{ el.label }}
-                <span *ngIf="el.required" class="required">*</span>
-              </label>
-              <input
-                type="email"
-                class="field-input"
-                [class.error]="hasErrors(el.id)"
-                [placeholder]="el.placeholder"
-                [value]="getFieldValue(el.id).value"
-                [disabled]="hasSubmission()"
-                (input)="setFieldValue(el.id, $any($event.target).value)"
-                (blur)="onFieldBlur(el.id)"
-              />
-              <p class="error-text" *ngFor="let error of getErrors(el.id)">
-                {{ error }}
-              </p>
+              <div class="field-group">
+                <label class="field-label" [attr.for]="el.id">
+                  {{ el.label }}
+                  <span *ngIf="el.required" class="required">*</span>
+                </label>
+                <input
+                  [id]="el.id"
+                  type="email"
+                  class="field-input"
+                  [class.error]="hasErrors(el.id)"
+                  [placeholder]="el.placeholder"
+                  [value]="getFieldValue(el.id).value"
+                  [disabled]="hasSubmission()"
+                  (input)="setFieldValue(el.id, $any($event.target).value)"
+                  (blur)="onFieldBlur(el.id)"
+                />
+                <p class="error-text" *ngFor="let error of getErrors(el.id)">
+                  {{ error }}
+                </p>
+              </div>
             </ng-container>
 
             <ng-container *ngSwitchCase="'number'">
-              <label class="field-label">
-                {{ el.label }}
-                <span *ngIf="el.required" class="required">*</span>
-              </label>
-              <input
-                type="number"
-                class="field-input"
-                [class.error]="hasErrors(el.id)"
-                [placeholder]="el.placeholder"
-                [value]="getFieldValue(el.id).value"
-                [disabled]="hasSubmission()"
-                (input)="setFieldValue(el.id, $any($event.target).value)"
-                (blur)="onFieldBlur(el.id)"
-              />
-              <p class="error-text" *ngFor="let error of getErrors(el.id)">
-                {{ error }}
-              </p>
+              <div class="field-group">
+                <label class="field-label" [attr.for]="el.id">
+                  {{ el.label }}
+                  <span *ngIf="el.required" class="required">*</span>
+                </label>
+                <input
+                  [id]="el.id"
+                  type="number"
+                  class="field-input"
+                  [class.error]="hasErrors(el.id)"
+                  [placeholder]="el.placeholder"
+                  [value]="getFieldValue(el.id).value"
+                  [disabled]="hasSubmission()"
+                  (input)="setFieldValue(el.id, $any($event.target).value)"
+                  (blur)="onFieldBlur(el.id)"
+                />
+                <p class="error-text" *ngFor="let error of getErrors(el.id)">
+                  {{ error }}
+                </p>
+              </div>
             </ng-container>
 
             <ng-container *ngSwitchCase="'textarea'">
-              <label class="field-label">
-                {{ el.label }}
-                <span *ngIf="el.required" class="required">*</span>
-              </label>
-              <textarea
-                class="field-textarea"
-                [class.error]="hasErrors(el.id)"
-                [placeholder]="el.placeholder"
-                [value]="getFieldValue(el.id).value"
-                [disabled]="hasSubmission()"
-                (input)="setFieldValue(el.id, $any($event.target).value)"
-                (blur)="onFieldBlur(el.id)"
-              ></textarea>
-              <p class="error-text" *ngFor="let error of getErrors(el.id)">
-                {{ error }}
-              </p>
+              <div class="field-group">
+                <label class="field-label" [attr.for]="el.id">
+                  {{ el.label }}
+                  <span *ngIf="el.required" class="required">*</span>
+                </label>
+                <textarea
+                  [id]="el.id"
+                  class="field-textarea"
+                  [class.error]="hasErrors(el.id)"
+                  [placeholder]="el.placeholder"
+                  [value]="getFieldValue(el.id).value"
+                  [disabled]="hasSubmission()"
+                  (input)="setFieldValue(el.id, $any($event.target).value)"
+                  (blur)="onFieldBlur(el.id)"
+                ></textarea>
+                <p class="error-text" *ngFor="let error of getErrors(el.id)">
+                  {{ error }}
+                </p>
+              </div>
             </ng-container>
 
             <ng-container *ngSwitchCase="'dropdown'">
-              <label class="field-label">
-                {{ el.label }}
-                <span *ngIf="el.required" class="required">*</span>
-              </label>
-              <select
-                class="field-input"
-                [class.error]="hasErrors(el.id)"
-                [value]="getFieldValue(el.id).value || ''"
-                [disabled]="hasSubmission()"
-                (change)="setFieldValue(el.id, $any($event.target).value || ''); onFieldBlur(el.id)"
-                (blur)="onFieldBlur(el.id)"
-              >
-                <option [value]="''">
-                  {{ el.placeholder || 'Select...' }}
-                </option>
-                <option
-                  *ngFor="let opt of $any(el).options"
-                  [value]="opt"
+              <div class="field-group">
+                <label class="field-label" [attr.for]="el.id">
+                  {{ el.label }}
+                  <span *ngIf="el.required" class="required">*</span>
+                </label>
+                <select
+                  [id]="el.id"
+                  class="field-input field-select"
+                  [class.error]="hasErrors(el.id)"
+                  [value]="getFieldValue(el.id).value || ''"
+                  [disabled]="hasSubmission()"
+                  (change)="setFieldValue(el.id, $any($event.target).value || ''); onFieldBlur(el.id)"
+                  (blur)="onFieldBlur(el.id)"
                 >
-                  {{ opt }}
-                </option>
-              </select>
-              <p class="error-text" *ngFor="let error of getErrors(el.id)">
-                {{ error }}
-              </p>
+                  <option [value]="''">
+                    {{ el.placeholder || 'Select...' }}
+                  </option>
+                  <option
+                    *ngFor="let opt of $any(el).options"
+                    [value]="opt"
+                  >
+                    {{ opt }}
+                  </option>
+                </select>
+                <p class="error-text" *ngFor="let error of getErrors(el.id)">
+                  {{ error }}
+                </p>
+              </div>
             </ng-container>
 
             <ng-container *ngSwitchCase="'radio'">
@@ -370,57 +395,67 @@
             </ng-container>
 
             <ng-container *ngSwitchCase="'image_upload'">
-              <label class="field-label">
-                {{ el.label }}
-                <span *ngIf="el.required" class="required">*</span>
-              </label>
-              <div
-                class="image-upload-field"
-                [class.image-upload-field--uploaded]="isImageUploaded(el.id)"
-                [class.image-upload-field--error]="hasErrors(el.id) || getImageUploadError(el.id)"
-              >
-                <input
-                  type="file"
-                  class="field-input"
-                  accept="image/*"
-                  [class.error]="hasErrors(el.id)"
-                  [disabled]="hasSubmission() || isImageUploading(el.id)"
-                  (change)="onImageUploadSelected(el.id, $event)"
-                  (blur)="onFieldBlur(el.id)"
-                />
-                <span class="image-upload-status" *ngIf="isImageUploading(el.id)">
-                  <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
-                  Uploading…
-                </span>
-                <span class="image-upload-status image-upload-status--ok" *ngIf="isImageUploaded(el.id)">
-                  <i class="fa fa-check-circle" aria-hidden="true"></i>
-                  Uploaded
-                </span>
-                <span class="image-upload-status image-upload-status--error" *ngIf="getImageUploadError(el.id) as uploadErr">
-                  <i class="fa fa-exclamation-circle" aria-hidden="true"></i>
-                  {{ uploadErr }}
-                </span>
-                <div class="image-upload-preview-wrap" *ngIf="imageUploadPreviews()[el.id] as preview">
-                  <img
-                    [src]="preview"
-                    alt="Selected image preview"
-                    class="image-upload-preview"
+              <div class="field-group">
+                <label class="field-label" [attr.for]="el.id">
+                  {{ el.label }}
+                  <span *ngIf="el.required" class="required">*</span>
+                </label>
+                <div
+                  class="image-upload-field"
+                  [class.image-upload-field--uploaded]="isImageUploaded(el.id)"
+                  [class.image-upload-field--error]="hasErrors(el.id) || getImageUploadError(el.id)"
+                >
+                  <label class="image-upload-drop" [attr.for]="el.id">
+                    <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+                    <span class="image-upload-drop__title">
+                      {{ isImageUploaded(el.id) ? 'Replace image' : 'Upload an image' }}
+                    </span>
+                    <span class="image-upload-drop__hint">PNG, JPG up to a few MB</span>
+                  </label>
+                  <input
+                    [id]="el.id"
+                    type="file"
+                    class="field-input field-input--file"
+                    accept="image/*"
+                    [class.error]="hasErrors(el.id)"
+                    [disabled]="hasSubmission() || isImageUploading(el.id)"
+                    (change)="onImageUploadSelected(el.id, $event)"
+                    (blur)="onFieldBlur(el.id)"
                   />
+                  <span class="image-upload-status" *ngIf="isImageUploading(el.id)">
+                    <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                    Uploading…
+                  </span>
+                  <span class="image-upload-status image-upload-status--ok" *ngIf="isImageUploaded(el.id)">
+                    <i class="fa fa-check-circle" aria-hidden="true"></i>
+                    Uploaded
+                  </span>
+                  <span class="image-upload-status image-upload-status--error" *ngIf="getImageUploadError(el.id) as uploadErr">
+                    <i class="fa fa-exclamation-circle" aria-hidden="true"></i>
+                    {{ uploadErr }}
+                  </span>
+                  <div class="image-upload-preview-wrap" *ngIf="imageUploadPreviews()[el.id] as preview">
+                    <img
+                      [src]="preview"
+                      alt="Selected image preview"
+                      class="image-upload-preview"
+                    />
+                  </div>
                 </div>
+                <p class="error-text" *ngFor="let error of getErrors(el.id)">
+                  {{ error }}
+                </p>
               </div>
-              <p class="error-text" *ngFor="let error of getErrors(el.id)">
-                {{ error }}
-              </p>
             </ng-container>
           </ng-container>
         </ng-container>
       </form>
 
         <div class="submit-button-container" *ngIf="this.token_obj?.token">
-          <div *ngIf="submitError" class="error-message" style="color: red; margin-bottom: 10px;">
+          <div *ngIf="submitError" class="form-banner form-banner--error">
             {{ submitError }}
           </div>
-          <div *ngIf="submitSuccess" class="success-message" style="color: green; margin-bottom: 10px;">
+          <div *ngIf="submitSuccess" class="form-banner form-banner--success">
             Form submitted successfully!
           </div>
           <button

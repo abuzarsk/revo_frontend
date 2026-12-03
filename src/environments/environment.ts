@@ -1,3 +1,5 @@
+import { googleClientIds,googleSecret } from './google-client';
+
 export const environment = {
   production: false,
   /**
@@ -6,12 +8,12 @@ export const environment = {
    */
   apiBaseUrl: 'http://localhost/www/revo2/public/',//'http://localhost:4000/api',
   imageBaseUrl: 'http://localhost/www/revo2/public/uploads/',
+  //apiBaseUrl: 'https://revo.pinnaci.com/apis/public/',//'https://api.revo.app',
+  //imageBaseUrl: 'https://revo.pinnaci.com/apis/public/uploads/',
   appUrl: 'http://localhost:4200',
   
-  googleClientId: '',
-  googleSecret: '',
-  // apiBaseUrl: 'https://revo.pinnaci.com/apis/public/',//'https://api.revo.app',
-  // imageBaseUrl: 'https://revo.pinnaci.com/apis/public/uploads/',
+  googleClientId: googleClientIds.development,
+  googleSecret: googleSecret.development,
   
   /**
    * Centralized list of REST endpoints that the UI can reference.
@@ -29,11 +31,13 @@ export const environment = {
     companyrequests: 'admin/companyrequests',
     mediators: 'admin/mediators',
     users: 'admin/users',
-    verifycompany: '/admin/companies/verify',
-    pausecompany: '/admin/companies/pause',
-    cancelcompany: '/admin/companies/cancel',
-    rejectcompany: '/admin/companies/reject',
-    resumecompany: '/admin/companies/resume',
+    adminAnalytics: 'admin/analytics',
+    adminCompanyDetail: 'admin/companies',
+    verifycompany: 'admin/companies/verify',
+    pausecompany: 'admin/companies/pause',
+    cancelcompany: 'admin/companies/cancel',
+    rejectcompany: 'admin/companyrequests/reject',
+    resumecompany: 'admin/companies/resume',
     brands: 'brands',
     revoconnects:'revo-connects',
     search: 'search',
@@ -60,4 +64,3 @@ export const environment = {
     getBrandsList: 'getBrandsList'
   },
 } as const;
-

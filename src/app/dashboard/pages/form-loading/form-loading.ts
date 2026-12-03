@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilderService } from '../../../forms/form-builder.service';
 import { Observable } from 'rxjs';
 import { FormDefinition, FormElement, OptionsElement } from '../../../forms/form-element.model';
+import { FIXED_FORM_FIELD_IDS } from '../../../forms/form-fixed-fields';
 import { Apiservice } from '../../../../services/apiservice';
 import { environment } from '../../../../environments/environment';
 import { ENTITY_TYPE_IDS, IMAGE_FOLDERS, STORAGE_KEYS } from '../../../../constants';
@@ -40,10 +41,10 @@ export class FormLoadingPageComponent implements OnInit {
   promote_id: any = "";
   encoded_product_id: any = "";
   token_obj: any = "";
-  /** Signals so zoneless CD updates after HTTP. */
-  readonly isLoading = signal(false);
+  /** Signals so zoneless CD updates after HTTP. Start loading to avoid a false "not found" flash. */
+  readonly isLoading = signal(true);
   readonly formLoaded = signal(false);
-  readonly productLoading = signal(false);
+  readonly productLoading = signal(true);
   readonly product = signal<any>(null);
   readonly errorMessage = signal('');
   readonly maxlimitreached = signal(false);
@@ -204,6 +205,44 @@ export class FormLoadingPageComponent implements OnInit {
     );
   }
 
+  get productLink(): string {
+    const p = this.displayProduct;
+    const fromProduct = String(p?.product_link || p?.link || '').trim();
+    if (fromProduct) {
+      return fromProduct;
+    }
+    const fromForm = String(
+      this.form_data?.product_link || this.form_data?.link || '',
+    ).trim();
+    return fromForm;
+  }
+
+  get promoteLessAmount(): number | null {
+    const raw =
+      this.displayProduct?.promote_less ??
+      this.displayProduct?.less ??
+      this.form_data?.promote_less ??
+      this.form_data?.less ??
+      null;
+    if (raw == null || raw === '') {
+      return null;
+    }
+    const num = Number(raw);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  get promoteLessLabel(): string {
+    const amount = this.promoteLessAmount;
+    if (amount == null) {
+      return '';
+    }
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 2,
+    }).format(amount);
+  }
+
   get isMultipleSubmissionByOne(): string {
     const p = this.displayProduct;
     if (!p) {
@@ -290,10 +329,44 @@ export class FormLoadingPageComponent implements OnInit {
     const c = this.displayCompany;
     const source = this.buildDetailsSource();
     const logo =
-      (c && (c['logo'] || c['company_logo'] || c['company_image'])) ||
+      (c &&
+        (c['logo'] ||
+          c['company_logo'] ||
+          c['company_image'] ||
+          c['image'] ||
+          c['profile_pic'])) ||
+      source?.['company_image'] ||
       source?.['company_logo'] ||
       source?.['logo'];
-      return typeof logo === 'string' ? this.resolveMediaUrl(logo, (c && c['role'] == ENTITY_TYPE_IDS.COMPANY ?'companies' : 'mediators')) : null;
+    if (typeof logo !== 'string' || !logo.trim()) {
+      return null;
+    }
+    // API puts promoter role on the form payload root, not inside company.
+    const role = Number(c?.['role'] ?? source?.['role'] ?? this.form_data?.['role'] ?? 0);
+    const folder: 'companies' | 'mediators' =
+      role === ENTITY_TYPE_IDS.MEDIATOR ? 'mediators' : 'companies';
+    return this.resolveMediaUrl(logo, folder);
+  }
+
+  formTitle(form: FormDefinition | null | undefined): string {
+    const title = String(form?.title || '').trim();
+    if (title && title.toLowerCase() !== 'untitled form' && title.toLowerCase() !== 'form name') {
+      return title;
+    }
+    if (this.productDisplayName && this.productDisplayName !== '—') {
+      return this.productDisplayName;
+    }
+    return this.isRefundForm ? 'Refund form' : 'Product form';
+  }
+
+  isFormNameHeading(el: FormElement): boolean {
+    const id = String(el?.id || '');
+    const label = String(el?.label || '').trim().toLowerCase();
+    return id === FIXED_FORM_FIELD_IDS.FORM_NAME || label === 'form name';
+  }
+
+  isFixedDivider(el: FormElement): boolean {
+    return String(el?.id || '') === FIXED_FORM_FIELD_IDS.DIVIDER || !!el?.fixed;
   }
 
   private buildDetailsSource(): Record<string, unknown> | null {
@@ -365,6 +438,8 @@ export class FormLoadingPageComponent implements OnInit {
         this.promote_id = id;
       }
       if (!id) {
+        this.isLoading.set(false);
+        this.productLoading.set(false);
         return;
       }
       // if (!this.token_obj?.token) {
@@ -374,6 +449,8 @@ export class FormLoadingPageComponent implements OnInit {
       // }
       this.errorMessage.set('');
       this.maxlimitreached.set(false);
+      this.isLoading.set(true);
+      this.formLoaded.set(false);
       this.loadProduct(id);
       this.loadForm(id);
     });
@@ -456,7 +533,22 @@ export class FormLoadingPageComponent implements OnInit {
           this.maxlimitreached.set(true);
           this.formLoaded.set(false);
           this.isLoading.set(false);
-          this.cd.markForCheck();
+          this.cd.detectChanges();
+          return;
+        }
+
+        const orderLimit = Number(d.order_limit ?? 0);
+        const usedOrders =
+          Number(d.total_submission_count ?? d.promote_submission_count ?? 0) +
+          Number(d.default_completed_order ?? 0);
+        if (orderLimit > 0 && usedOrders >= orderLimit) {
+          this.errorMessage.set(
+            'This product has reached its order limit. No more submissions are allowed.',
+          );
+          this.maxlimitreached.set(true);
+          this.formLoaded.set(false);
+          this.isLoading.set(false);
+          this.cd.detectChanges();
           return;
         }
 
@@ -494,14 +586,17 @@ export class FormLoadingPageComponent implements OnInit {
           elements,
         };
 
+        // Fill page must not inherit builder session state or auto-save.
+        this.fb.resetSessionState();
+        this.fb.setFormType(d.form_type ?? null);
         this.fb.setFormId(this.form_id != null ? String(this.form_id) : null);
         this.fb.setProductId(product_id);
-        this.fb.loadFromJson(JSON.stringify(formDefinition));
+        this.fb.loadFromJson(JSON.stringify(formDefinition), { persist: false });
 
         if (!this.fb.formDef.elements.length) {
           this.formLoaded.set(false);
           this.isLoading.set(false);
-          this.cd.markForCheck();
+          this.cd.detectChanges();
           return;
         }
 
@@ -511,7 +606,7 @@ export class FormLoadingPageComponent implements OnInit {
 
         this.formLoaded.set(true);
         this.isLoading.set(false);
-        this.cd.markForCheck();
+        this.cd.detectChanges();
       },
       error: (error: any) => {
         console.error('Error loading form:', error);
@@ -857,9 +952,20 @@ export class FormLoadingPageComponent implements OnInit {
             errors.push('Please enter numbers only');
           }
         } else if (element.validation.pattern === 'text') {
-          const lettersOnlyPattern = /^[a-zA-Z\s]+$/;
-          if (!lettersOnlyPattern.test(stringValue)) {
-            errors.push('Text field only allows alphabets (letters), no numbers or special characters');
+          // Order Id (and similar free-text fields) may include numbers/symbols.
+          const id = String(element.id || '').toLowerCase();
+          const label = String(element.label || '').trim().toLowerCase();
+          const isOrderId =
+            id === 'fixed_order_id' ||
+            id === 'order_id' ||
+            label.includes('order id');
+          if (!isOrderId) {
+            const lettersOnlyPattern = /^[a-zA-Z\s]+$/;
+            if (!lettersOnlyPattern.test(stringValue)) {
+              errors.push(
+                'Text field only allows alphabets (letters), no numbers or special characters',
+              );
+            }
           }
         } else {
           regex = new RegExp(element.validation.pattern);

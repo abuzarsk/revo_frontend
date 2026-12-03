@@ -364,6 +364,131 @@ export class Apiservice {
     return this.http.post(environment.apiBaseUrl+environment.apis.company+"/"+id+"/update",data,{headers:{'Authorization':'Bearer '+token}});
   }
 
+  getOwnCompany(token: any) {
+    return this.http.get(environment.apiBaseUrl + environment.apis.company + '/profile', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  getCompanyConnectedUsers(token: any) {
+    return this.http.get(environment.apiBaseUrl + environment.apis.company + '/connected-users', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  getMediatorConnectedUsers(token: any) {
+    return this.http.get(environment.apiBaseUrl + environment.apis.mediator + '/connected-users', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  getCompanyBlockedUsers(token: any) {
+    return this.http.get(environment.apiBaseUrl + environment.apis.company + '/blocked-users', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  getMediatorBlockedUsers(token: any) {
+    return this.http.get(environment.apiBaseUrl + environment.apis.mediator + '/blocked-users', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  companyBlockUser(token: any, data: { user_id: number; status: number; note?: string }) {
+    return this.http.post(environment.apiBaseUrl + environment.apis.company + '/block-user', data, {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  mediatorBlockUser(token: any, data: { user_id: number; status: number; note?: string }) {
+    return this.http.post(environment.apiBaseUrl + environment.apis.mediator + '/block-user', data, {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  getCompanyUserSubmissions(
+    token: any,
+    userId: string | number,
+    page: number = 1,
+    perPage: number = 20,
+    productId?: string | number,
+  ) {
+    const params = new URLSearchParams();
+    params.set('page', String(page));
+    params.set('per_page', String(perPage));
+    if (productId && String(productId) !== 'all' && Number(productId) > 0) {
+      params.set('product_id', String(productId));
+    }
+    return this.http.get(
+      environment.apiBaseUrl +
+        environment.apis.company +
+        '/users/' +
+        userId +
+        '/submissions?' +
+        params.toString(),
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getMediatorUserSubmissions(
+    token: any,
+    userId: string | number,
+    page: number = 1,
+    perPage: number = 20,
+    productId?: string | number,
+  ) {
+    const params = new URLSearchParams();
+    params.set('page', String(page));
+    params.set('per_page', String(perPage));
+    if (productId && String(productId) !== 'all' && Number(productId) > 0) {
+      params.set('product_id', String(productId));
+    }
+    return this.http.get(
+      environment.apiBaseUrl +
+        environment.apis.mediator +
+        '/users/' +
+        userId +
+        '/submissions?' +
+        params.toString(),
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getAdminCompanyProductDetail(
+    token: any,
+    companyId: string | number,
+    productId: string | number,
+    options?: {
+      tab?: 'submissions' | 'refunds';
+      page?: number;
+      per_page?: number;
+      status?: string;
+      search?: string;
+    },
+  ) {
+    const params = new URLSearchParams();
+    params.set('tab', options?.tab || 'submissions');
+    params.set('page', String(options?.page ?? 1));
+    params.set('per_page', String(options?.per_page ?? 20));
+    if (options?.status && options.status !== 'all') {
+      params.set('status', options.status);
+    }
+    if (options?.search) {
+      params.set('search', options.search);
+    }
+    return this.http.get(
+      environment.apiBaseUrl +
+        environment.apis.adminCompanyDetail +
+        '/' +
+        companyId +
+        '/products/' +
+        productId +
+        '?' +
+        params.toString(),
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
   getAllModules(token:any){
     return this.http.get(environment.apiBaseUrl+environment.apis.module,{headers:{'Authorization':'Bearer '+token}});
   }
@@ -457,6 +582,39 @@ export class Apiservice {
     return this.http.post(environment.apiBaseUrl+environment.apis.products+"/promotedemote",data,{headers:{'Authorization':'Bearer '+token}});
   }
 
+  getAdminAnalytics(token: any, period: string = '90') {
+    const params = new URLSearchParams();
+    params.set('period', period || '90');
+    return this.http.get(
+      environment.apiBaseUrl + environment.apis.adminAnalytics + '?' + params.toString(),
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getMediatorSubmissions(
+    token: string,
+    page: number = 1,
+    perPage: number = 10,
+    filters?: { product_id?: string; status?: string; q?: string },
+  ) {
+    const params = new URLSearchParams();
+    params.set('page', String(page));
+    params.set('per_page', String(perPage));
+    if (filters?.product_id && filters.product_id !== 'all') {
+      params.set('product_id', filters.product_id);
+    }
+    if (filters?.status && filters.status !== 'all') {
+      params.set('status', filters.status);
+    }
+    if (filters?.q) {
+      params.set('q', filters.q);
+    }
+    return this.http.get(
+      environment.apiBaseUrl + environment.apis.mediator + '/submissions?' + params.toString(),
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
   getMediatorProducts(
     token: any,
     page: number = 1,
@@ -464,10 +622,15 @@ export class Apiservice {
       brand_id?: string | number;
       has_submission?: string;
       has_refund?: string;
+      company_id?: string | number;
     },
+    perPage?: number,
   ) {
     const params = new URLSearchParams();
     params.set('page', String(page));
+    if (perPage != null && perPage > 0) {
+      params.set('per_page', String(perPage));
+    }
     if (filters?.brand_id != null && filters.brand_id !== '') {
       params.set('brand_id', String(filters.brand_id));
     }
@@ -476,6 +639,9 @@ export class Apiservice {
     }
     if (filters?.has_refund != null && filters.has_refund !== '') {
       params.set('has_refund', filters.has_refund);
+    }
+    if (filters?.company_id != null && filters.company_id !== '') {
+      params.set('company_id', String(filters.company_id));
     }
     return this.http.get(
       environment.apiBaseUrl + environment.apis.mediator + '/products?' + params.toString(),
@@ -763,6 +929,140 @@ export class Apiservice {
     return this.http.post(
       environment.apiBaseUrl + environment.apis.user+"/formimageupload",
       data,
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getAdminMediatorDetail(token: any, mediatorId: string | number) {
+    return this.http.get(
+      environment.apiBaseUrl + environment.apis.mediators + '/' + mediatorId,
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getAdminMediatorUsers(
+    token: any,
+    mediatorId: string | number,
+    options?: {
+      page?: number;
+      per_page?: number;
+      status?: number;
+      search?: string;
+    },
+  ) {
+    const params = new URLSearchParams();
+    params.set('page', String(options?.page ?? 1));
+    params.set('per_page', String(options?.per_page ?? 20));
+    if (options?.status != null) {
+      params.set('status', String(options.status));
+    }
+    if (options?.search) {
+      params.set('search', options.search);
+    }
+    return this.http.get(
+      environment.apiBaseUrl +
+        environment.apis.mediators +
+        '/' +
+        mediatorId +
+        '/users?' +
+        params.toString(),
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getAdminMediatorProducts(
+    token: any,
+    mediatorId: string | number,
+    options?: {
+      page?: number;
+      per_page?: number;
+      promotion?: string;
+      search?: string;
+    },
+  ) {
+    const params = new URLSearchParams();
+    params.set('page', String(options?.page ?? 1));
+    params.set('per_page', String(options?.per_page ?? 20));
+    if (options?.promotion) {
+      params.set('promotion', options.promotion);
+    }
+    if (options?.search) {
+      params.set('search', options.search);
+    }
+    return this.http.get(
+      environment.apiBaseUrl +
+        environment.apis.mediators +
+        '/' +
+        mediatorId +
+        '/products?' +
+        params.toString(),
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getAdminCompanyDetail(token: any, companyId: string | number) {
+    return this.http.get(
+      environment.apiBaseUrl + environment.apis.adminCompanyDetail + '/' + companyId,
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getAdminCompanyUsers(
+    token: any,
+    companyId: string | number,
+    options?: {
+      page?: number;
+      per_page?: number;
+      status?: number;
+      search?: string;
+    },
+  ) {
+    const params = new URLSearchParams();
+    params.set('page', String(options?.page ?? 1));
+    params.set('per_page', String(options?.per_page ?? 20));
+    if (options?.status != null) {
+      params.set('status', String(options.status));
+    }
+    if (options?.search) {
+      params.set('search', options.search);
+    }
+    return this.http.get(
+      environment.apiBaseUrl +
+        environment.apis.adminCompanyDetail +
+        '/' +
+        companyId +
+        '/users?' +
+        params.toString(),
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getAdminCompanyProducts(
+    token: any,
+    companyId: string | number,
+    options?: {
+      page?: number;
+      per_page?: number;
+      promotion?: string;
+      search?: string;
+    },
+  ) {
+    const params = new URLSearchParams();
+    params.set('page', String(options?.page ?? 1));
+    params.set('per_page', String(options?.per_page ?? 20));
+    if (options?.promotion) {
+      params.set('promotion', options.promotion);
+    }
+    if (options?.search) {
+      params.set('search', options.search);
+    }
+    return this.http.get(
+      environment.apiBaseUrl +
+        environment.apis.adminCompanyDetail +
+        '/' +
+        companyId +
+        '/products?' +
+        params.toString(),
       { headers: { Authorization: 'Bearer ' + token } },
     );
   }

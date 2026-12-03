@@ -1,18 +1,20 @@
 import { Component , ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { Apiservice } from '../../../../services/apiservice';
-import { getTokenFromLocalStorage, STORAGE_KEYS, ENTITY_TYPE_IDS } from '../../../../constants';
+import { getTokenFromLocalStorage, STORAGE_KEYS, ENTITY_TYPE_IDS, ROUTES } from '../../../../constants';
 import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-mediators',
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   templateUrl: './mediators.html',
   styleUrl: './mediators.css',
 })
 export class Mediators {
 
   readonly imageBaseUrl = environment.imageBaseUrl;
+  readonly mediatorsRoute = ROUTES.MEDIATORS;
 
   token: any;
   mediatorsList: any[] = [];
@@ -117,12 +119,34 @@ export class Mediators {
     });
   }
 
-  /** Profile/logo URL: use as-is if absolute, else prepend imageBaseUrl */
+  /** Profile/logo URL: use as-is if absolute, else prepend imageBaseUrl/mediators */
   getLogoUrl(logo: string | null | undefined): string | null {
-    if (!logo) return null;
-    if (logo.startsWith('http://') || logo.startsWith('https://')) return logo;
+    if (logo == null) return null;
+    let path = String(logo).trim();
+    if (!path || path === 'null' || path === 'undefined') return null;
+    if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+      return path;
+    }
+    path = path.replace(/^\/+/, '');
+    if (path.startsWith('uploads/')) {
+      path = path.slice('uploads/'.length);
+    }
+    if (path.startsWith('mediators/')) {
+      path = path.slice('mediators/'.length);
+    }
     const base = this.imageBaseUrl.endsWith('/') ? this.imageBaseUrl : this.imageBaseUrl + '/';
-    return base + 'mediators/' + (logo.startsWith('/') ? logo.slice(1) : logo);
+    return `${base}mediators/${path}`;
+  }
+
+  onLogoError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img) {
+      img.style.display = 'none';
+      const fallback = img.nextElementSibling as HTMLElement | null;
+      if (fallback) {
+        fallback.hidden = false;
+      }
+    }
   }
 
 
@@ -171,6 +195,18 @@ export class Mediators {
     );
   }
 
+
+  mediatorDetailLink(row: any): string[] | null {
+    const id = Number(row?.id ?? 0);
+    if (!Number.isFinite(id) || id <= 0) {
+      return null;
+    }
+    return ['/' + this.mediatorsRoute, String(id)];
+  }
+
+  mediatorDisplayName(row: any): string {
+    return row?.name || row?.mediator_name || row?.user?.revo_user_name || '—';
+  }
 
   mediatorName(row: any): string {
     return row?.user?.mediator_alias || row?.mediator_alias || row?.alias || '—';

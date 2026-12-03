@@ -1,0 +1,105 @@
+<div class="cph-page">
+  <header class="cph-intro">
+    <div>
+      <p class="cph-crumbs">
+        <a [routerLink]="companiesRoute">Companies</a>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <a [routerLink]="companyDetailLink">Company</a>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <a [routerLink]="companyProductsLink">Products</a>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <span class="is-current">History</span>
+      </p>
+      <h1>{{ product?.name || 'Product history' }}</h1>
+      <p class="cph-lede">
+        Submissions with refund history in {{ workspaceLabel() }}
+        <span *ngIf="product?.brand_name"> · {{ product?.brand_name }}</span>
+      </p>
+    </div>
+    <a class="cph-back" [routerLink]="companyProductsLink">
+      <i class="fa fa-arrow-left" aria-hidden="true"></i>
+      Back to products
+    </a>
+  </header>
+
+  <div class="cph-counts" *ngIf="!loading && !error">
+    <span>Submitted {{ formatCount(counts['submitted']) }}</span>
+    <span>Under review {{ formatCount(counts['under_review']) }}</span>
+    <span>Paid {{ formatCount(counts['paid']) }}</span>
+    <span>Rejected {{ formatCount(counts['rejected']) }}</span>
+  </div>
+
+  <form class="cph-search" (ngSubmit)="submitSearch()">
+    <i class="fa fa-search" aria-hidden="true"></i>
+    <input
+      type="search"
+      name="search"
+      placeholder="Search order id or member"
+      [(ngModel)]="search"
+      (ngModelChange)="onSearchChange()"
+    />
+    <button type="button" class="cph-clear" *ngIf="search" (click)="clearSearch()">Clear</button>
+    <button type="submit" class="cph-go">Search</button>
+  </form>
+
+  <p class="cph-state" *ngIf="loading">Loading history…</p>
+  <p class="cph-state cph-state--error" *ngIf="!loading && error">{{ error }}</p>
+  <p class="cph-state" *ngIf="!loading && !error && !rows.length">
+    No submission history for this product.
+  </p>
+
+  <ng-container *ngIf="!loading && !error && rows.length">
+    <div class="cph-table-scroll">
+      <table class="cph-table">
+        <thead>
+          <tr>
+            <th>Member</th>
+            <th>Order</th>
+            <th>Submission</th>
+            <th>Promoted by</th>
+            <th>Refund</th>
+            <th>Refund remark</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of rows">
+            <td>
+              <strong>{{ row.revo_user_name || '—' }}</strong>
+              <span class="cph-sub">{{ row.revo_user_email || '' }}</span>
+            </td>
+            <td>{{ row.order_id || '—' }}</td>
+            <td><span class="cph-chip">{{ statusLabel(row.status) }}</span></td>
+            <td>
+              {{ row.promoted_by || '—' }}
+              <span class="cph-sub" *ngIf="row.promoter_type">{{ row.promoter_type }}</span>
+            </td>
+            <td>
+              <span class="cph-chip" [attr.data-tone]="refundTone(row)">
+                {{ refundStatusLabel(row) }}
+              </span>
+            </td>
+            <td class="cph-remark">
+              {{ hasRefund(row) ? (row.refund_accept_reject_remark || '—') : '—' }}
+            </td>
+            <td>
+              <ng-container *ngIf="row.created_on; else noDate">
+                {{ row.created_on | date: 'd MMM y, h:mm a' }}
+              </ng-container>
+              <ng-template #noDate>—</ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cph-pager" *ngIf="total > 0">
+      <span>Showing {{ rangeFrom }}–{{ rangeTo }} of {{ formatCount(total) }}</span>
+      <div class="cph-pager__controls">
+        <button type="button" [disabled]="page <= 1" (click)="goToPage(page - 1)">Previous</button>
+        <span>Page {{ page }} of {{ lastPage }}</span>
+        <button type="button" [disabled]="page >= lastPage" (click)="goToPage(page + 1)">Next</button>
+      </div>
+    </div>
+  </ng-container>
+</div>

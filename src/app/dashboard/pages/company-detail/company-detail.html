@@ -1,0 +1,214 @@
+<div class="cd-page">
+  <header class="cd-intro">
+    <div>
+      <p class="cd-crumbs">
+        <a [routerLink]="companiesRoute">Companies</a>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <span class="is-current">Detail</span>
+      </p>
+      <h1>{{ company?.name || company?.alias || 'Company detail' }}</h1>
+      <p class="cd-lede" *ngIf="isMediator">
+        Company products and your earning (your less − company less) in {{ workspaceLabel() }}
+      </p>
+      <p class="cd-lede" *ngIf="!isMediator">
+        Connected users and product promotion status in {{ workspaceLabel() }}
+      </p>
+    </div>
+    <a class="cd-back" [routerLink]="companiesRoute">
+      <i class="fa fa-arrow-left" aria-hidden="true"></i>
+      Back to companies
+    </a>
+  </header>
+
+  <p class="cd-state" *ngIf="loading">Loading company detail…</p>
+  <p class="cd-state cd-state--error" *ngIf="!loading && error">{{ error }}</p>
+
+  <ng-container *ngIf="!loading && !error && company">
+    <section class="cd-hero" aria-label="Company profile">
+      <div class="cd-hero__logo">
+        <img *ngIf="logoUrl" [src]="logoUrl" [alt]="(company.name || company.alias || 'Company') + ' logo'" />
+        <span *ngIf="!logoUrl">{{ (company.alias || company.name || 'C').toString().charAt(0).toUpperCase() }}</span>
+      </div>
+      <div class="cd-hero__copy">
+        <div class="cd-hero__title">
+          <h2>{{ company.name || company.alias || 'Company' }}</h2>
+          <span class="cd-status" *ngIf="!isMediator">{{ statusLabel }}</span>
+        </div>
+        <p *ngIf="company.description">{{ company.description }}</p>
+        <dl class="cd-meta">
+          <div>
+            <dt>Alias</dt>
+            <dd>{{ company.alias || '—' }}</dd>
+          </div>
+          <div *ngIf="!isMediator">
+            <dt>Owner</dt>
+            <dd>{{ company.user?.revo_user_name || '—' }}</dd>
+          </div>
+          <div *ngIf="!isMediator">
+            <dt>Email</dt>
+            <dd>{{ company.user?.revo_user_email || '—' }}</dd>
+          </div>
+          <div *ngIf="!isMediator">
+            <dt>Phone</dt>
+            <dd>{{ company.user?.revo_user_phone || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Size</dt>
+            <dd>{{ company.company_size || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Slots / month</dt>
+            <dd>{{ company.slot_in_a_month || '—' }}</dd>
+          </div>
+          <div *ngIf="company.group_link">
+            <dt>Group</dt>
+            <dd>
+              <a [href]="company.group_link" target="_blank" rel="noopener">Open link</a>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="cd-stats" aria-label="Company summary" *ngIf="isAdmin">
+      <a class="cd-stat cd-stat--link" [routerLink]="companyUsersLink">
+        <span>Connected users</span>
+        <strong>{{ formatCount(summary.connected_users) }}</strong>
+      </a>
+      <a class="cd-stat cd-stat--link" [routerLink]="companyUsersLink" [queryParams]="{ status: 'blocked' }">
+        <span>Blocked users</span>
+        <strong>{{ formatCount(summary.blocked_users) }}</strong>
+      </a>
+      <a class="cd-stat cd-stat--link" [routerLink]="companyProductsLink">
+        <span>Products</span>
+        <strong>{{ formatCount(summary.products_total) }}</strong>
+      </a>
+      <a class="cd-stat cd-stat--link" [routerLink]="companyProductsLink" [queryParams]="{ promotion: 'promoted' }">
+        <span>Promoted</span>
+        <strong>{{ formatCount(summary.products_promoted) }}</strong>
+      </a>
+      <a class="cd-stat cd-stat--link" [routerLink]="companyProductsLink" [queryParams]="{ promotion: 'not_promoted' }">
+        <span>Not promoted</span>
+        <strong>{{ formatCount(summary.products_not_promoted) }}</strong>
+      </a>
+      <a class="cd-stat cd-stat--link" [routerLink]="companyProductsLink" [queryParams]="{ promotion: 'demoted' }">
+        <span>Demoted</span>
+        <strong>{{ formatCount(summary.products_demoted) }}</strong>
+      </a>
+    </section>
+
+    <section class="cd-stats" aria-label="Partner summary" *ngIf="isMediator">
+      <article class="cd-stat">
+        <span>Products</span>
+        <strong>{{ formatCount(products.length) }}</strong>
+      </article>
+      <article class="cd-stat">
+        <span>Promoted by you</span>
+        <strong>{{ formatCount(promotedCount) }}</strong>
+      </article>
+      <article class="cd-stat">
+        <span>Est. earnings</span>
+        <strong>{{ inr(totalEstimatedEarning) }}</strong>
+      </article>
+    </section>
+
+    <ng-container *ngIf="isAdmin">
+      <section class="cd-panel">
+        <div class="cd-panel__head">
+          <div>
+            <h2>Connected users</h2>
+            <p>
+              {{ formatCount(summary.connected_users) }} connected,
+              {{ formatCount(summary.blocked_users) }} blocked
+            </p>
+          </div>
+          <a class="cd-link-btn" [routerLink]="companyUsersLink">
+            View all users
+            <i class="fa fa-arrow-right" aria-hidden="true"></i>
+          </a>
+        </div>
+        <p class="cd-empty">
+          Open the users page to browse with pagination and search by name.
+        </p>
+      </section>
+
+      <section class="cd-panel">
+        <div class="cd-panel__head">
+          <div>
+            <h2>Products</h2>
+            <p>
+              {{ formatCount(summary.products_total) }} products ·
+              {{ formatCount(summary.products_promoted) }} promoted
+            </p>
+          </div>
+          <a class="cd-link-btn" [routerLink]="companyProductsLink">
+            View all products
+            <i class="fa fa-arrow-right" aria-hidden="true"></i>
+          </a>
+        </div>
+        <p class="cd-empty">
+          Open the products page for promotion filters, search, and submission counts.
+        </p>
+      </section>
+    </ng-container>
+
+    <section class="cd-panel" *ngIf="isMediator">
+      <div class="cd-panel__head">
+        <div>
+          <h2>Company products</h2>
+          <p>
+            Your earning = your less − company less.
+            Est. earnings = earning × paid refunds on your promote.
+          </p>
+        </div>
+      </div>
+
+      <div class="cd-table-wrap" *ngIf="products.length; else emptyProducts">
+        <table class="cd-table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Status</th>
+              <th>Company less</th>
+              <th>Your less</th>
+              <th>Your earning</th>
+              <th>Submissions</th>
+              <th>Paid refunds</th>
+              <th class="is-right">Est. earnings</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of products" (click)="openProduct(row)" tabindex="0" (keydown.enter)="openProduct(row)">
+              <td>
+                <strong>{{ row.name }}</strong>
+                <span *ngIf="row.brand">{{ row.brand }}</span>
+              </td>
+              <td>
+                <span class="cd-badge" [attr.data-status]="row.promoteStatus">
+                  {{ promoteLabel(row.promoteStatus) }}
+                </span>
+              </td>
+              <td>{{ inr(row.companyLess) }}</td>
+              <td>{{ inr(row.mediatorLess) }}</td>
+              <td>
+                <strong class="cd-earn">{{ inr(row.earning) }}</strong>
+              </td>
+              <td>{{ formatCount(row.submissions) }}</td>
+              <td>{{ formatCount(row.paidRefunds) }}</td>
+              <td class="is-right">{{ inr(row.estimatedEarning) }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="7">Total estimated earnings</td>
+              <td class="is-right"><strong>{{ inr(totalEstimatedEarning) }}</strong></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <ng-template #emptyProducts>
+        <p class="cd-empty">No products from this company are available to promote yet.</p>
+      </ng-template>
+    </section>
+  </ng-container>
+</div>

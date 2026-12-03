@@ -1,0 +1,105 @@
+<div class="mp-admin-page">
+  <header class="mp-admin-intro">
+    <div>
+      <p class="mp-admin-crumbs">
+        <a [routerLink]="mediatorsRoute">Mediators</a>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <a [routerLink]="mediatorDetailLink">{{ mediatorName || 'Mediator' }}</a>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <span class="is-current">Products</span>
+      </p>
+      <h1>Products</h1>
+      <p class="mp-admin-lede">
+        Catalog for {{ mediatorName || 'this mediator' }} in {{ workspaceLabel() }}
+      </p>
+    </div>
+    <a class="mp-admin-back" [routerLink]="mediatorDetailLink">
+      <i class="fa fa-arrow-left" aria-hidden="true"></i>
+      Back to mediator
+    </a>
+  </header>
+
+  <div class="mp-admin-pills" role="group" aria-label="Promotion filter">
+    <button type="button" class="mp-admin-pill" [class.is-active]="filter === 'all'" (click)="setFilter('all')">
+      All ({{ formatCount(counts.total) }})
+    </button>
+    <button type="button" class="mp-admin-pill" [class.is-active]="filter === 'promoted'" (click)="setFilter('promoted')">
+      Promoted ({{ formatCount(counts.promoted) }})
+    </button>
+    <button type="button" class="mp-admin-pill" [class.is-active]="filter === 'not_promoted'" (click)="setFilter('not_promoted')">
+      Not promoted ({{ formatCount(counts.not_promoted) }})
+    </button>
+    <button type="button" class="mp-admin-pill" [class.is-active]="filter === 'demoted'" (click)="setFilter('demoted')">
+      Demoted ({{ formatCount(counts.demoted) }})
+    </button>
+  </div>
+
+  <form class="mp-admin-search" (ngSubmit)="submitSearch()">
+    <i class="fa fa-search" aria-hidden="true"></i>
+    <input
+      type="search"
+      name="search"
+      placeholder="Search by product or brand"
+      [(ngModel)]="search"
+      (ngModelChange)="onSearchChange()"
+      aria-label="Search products by name"
+    />
+    <button type="button" class="mp-admin-clear" *ngIf="search" (click)="clearSearch()">Clear</button>
+    <button type="submit" class="mp-admin-go">Search</button>
+  </form>
+
+  <p class="mp-admin-state" *ngIf="loading">Loading products…</p>
+  <p class="mp-admin-state mp-admin-state--error" *ngIf="!loading && error">{{ error }}</p>
+  <p class="mp-admin-state" *ngIf="!loading && !error && !products.length">No products in this filter.</p>
+
+  <ng-container *ngIf="!loading && !error && products.length">
+    <div class="mp-admin-table-wrap">
+      <table class="mp-admin-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Brand</th>
+            <th>Company</th>
+            <th>Promotion</th>
+            <th>Submissions</th>
+            <th>Refunds</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let product of products">
+            <td>
+              <strong>{{ product.name || '—' }}</strong>
+              <a
+                *ngIf="product.product_link"
+                class="mp-admin-ext"
+                [href]="product.product_link"
+                target="_blank"
+                rel="noopener"
+              >
+                Open product
+              </a>
+            </td>
+            <td>{{ product.brand_name || '—' }}</td>
+            <td>{{ product.company_name || '—' }}</td>
+            <td>
+              <span class="mp-admin-chip" [attr.data-tone]="productTone(product)">
+                {{ product.promotion_label || '—' }}
+              </span>
+            </td>
+            <td>{{ formatCount(product.submission_count) }}</td>
+            <td>{{ formatCount(product.refund_submission_count) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mp-admin-pager" *ngIf="total > 0">
+      <span>Showing {{ rangeFrom }}–{{ rangeTo }} of {{ formatCount(total) }}</span>
+      <div class="mp-admin-pager__controls">
+        <button type="button" [disabled]="page <= 1" (click)="goToPage(page - 1)">Previous</button>
+        <span>Page {{ page }} of {{ lastPage }}</span>
+        <button type="button" [disabled]="page >= lastPage" (click)="goToPage(page + 1)">Next</button>
+      </div>
+    </div>
+  </ng-container>
+</div>

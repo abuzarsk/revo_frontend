@@ -22,23 +22,19 @@
       <div *ngIf="loadingCompanies" class="loading">Loading companies…</div>
       <div *ngIf="!loadingCompanies && companiesList.length === 0" class="empty">No companies found.</div>
       <div *ngIf="!loadingCompanies && companiesList.length > 0" class="table-wrap">
-        <table class="data-table data-table--wide">
+        <table class="data-table">
           <thead>
             <tr>
               <th>#</th>
               <th>Logo</th>
-              <th>Alias</th>
-              <th>Description</th>
-              <th>Group link</th>
-              <th>Company size</th>
-              <th>Slots / month</th>
               <th>Name</th>
+              <th>Alias</th>
+              <th>Company size</th>
+              <th>Group link</th>
+              <th>Slots / month</th>
+              <th>Description</th>
               <th>Email</th>
               <th>Phone</th>
-              <th>Created source</th>
-              <th>User created on</th>
-              <th>Company Verified on</th>
-              <th>Company updated on</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -47,24 +43,33 @@
             <tr *ngFor="let row of companiesList; let i = index">
               <td>{{ i + 1 }}</td>
               <td class="cell-logo">
-                <img *ngIf="getLogoUrl(row.logo)" [src]="getLogoUrl(row.logo)" alt="Logo" class="logo-img" />
-                <span *ngIf="!getLogoUrl(row.logo)">—</span>
+                <div class="logo-avatar">
+                  <img
+                    *ngIf="getLogoUrl(row.logo) as logoUrl"
+                    [src]="logoUrl"
+                    alt=""
+                    class="logo-img"
+                    (error)="onLogoError($event)"
+                  />
+                  <span class="logo-fallback" [hidden]="!!getLogoUrl(row.logo)">{{ companyInitials(row) }}</span>
+                </div>
+              </td>
+              <td>
+                <a *ngIf="companyDetailLink(row) as link" class="company-name-link" [routerLink]="link">
+                  {{ companyDisplayName(row) }}
+                </a>
+                <span *ngIf="!companyDetailLink(row)">{{ companyDisplayName(row) }}</span>
               </td>
               <td>{{ row.alias ?? '—' }}</td>
-              <td>{{ row.description ?? '—' }}</td>
+              <td>{{ row.company_size ?? '—' }}</td>
               <td class="cell-link">
                 <a *ngIf="row.group_link" [href]="row.group_link" target="_blank" rel="noopener">Link</a>
                 <span *ngIf="!row.group_link">—</span>
               </td>
-              <td>{{ row.company_size ?? '—' }}</td>
               <td>{{ row.slot_in_a_month ?? '—' }}</td>
-              <td>{{ row.user?.revo_user_name ?? '—' }}</td>
+              <td>{{ row.description || '—' }}</td>
               <td>{{ row.user?.revo_user_email ?? '—' }}</td>
               <td>{{ row.user?.revo_user_phone ?? '—' }}</td>
-              <td>{{ row.user?.revo_user_created_source ?? '—' }}</td>
-              <td>{{ row.user?.created_on ?? '—' }}</td>
-              <td>{{ row.created_on ?? '—' }}</td>
-              <td>{{ row.updated_on ?? '—' }}</td>
               <td>{{ getStatusLabel(row.status) }}</td>
               <td>
                 <div class="actions-cell">
@@ -84,23 +89,20 @@
       <div *ngIf="loadingRequests" class="loading">Loading company requests…</div>
       <div *ngIf="!loadingRequests && companyRequestsList.length === 0" class="empty">No company requests found.</div>
       <div *ngIf="!loadingRequests && companyRequestsList.length > 0" class="table-wrap">
-        <table class="data-table data-table--wide">
+        <table class="data-table">
           <thead>
             <tr>
               <th>#</th>
-
+              <th>Logo</th>
               <th>Name</th>
+              <th>Alias</th>
+              <th>Company size</th>
+              <th>Group link</th>
+              <th>Slots / month</th>
+              <th>Description</th>
+              <th>Applicant</th>
               <th>Email</th>
               <th>Phone</th>
-              <th>Created source</th>
-              <th>Logo</th>
-              <th>Alias</th>
-              <th>Description</th>
-              <th>Group link</th>
-              <th>Company size</th>
-              <th>Slots / month</th>
-              <th>User created on</th>
-              <th>Company created on</th>
               <th>Requested on</th>
               <th>Status</th>
               <th>Actions</th>
@@ -109,25 +111,30 @@
           <tbody>
             <tr *ngFor="let row of companyRequestsList; let i = index">
               <td>{{ i + 1 }}</td>
-              
+              <td class="cell-logo">
+                <div class="logo-avatar">
+                  <img
+                    *ngIf="getLogoUrl(requestCompany(row)?.logo) as logoUrl"
+                    [src]="logoUrl"
+                    alt=""
+                    class="logo-img"
+                    (error)="onLogoError($event)"
+                  />
+                  <span class="logo-fallback" [hidden]="!!getLogoUrl(requestCompany(row)?.logo)">{{ companyInitials(requestCompany(row) || row) }}</span>
+                </div>
+              </td>
+              <td>{{ requestCompany(row)?.name || requestCompany(row)?.company_name || row.user?.revo_user_name || '—' }}</td>
+              <td>{{ requestCompany(row)?.alias ?? '—' }}</td>
+              <td>{{ requestCompany(row)?.company_size ?? '—' }}</td>
+              <td class="cell-link">
+                <a *ngIf="requestCompany(row)?.group_link" [href]="requestCompany(row).group_link" target="_blank" rel="noopener">Link</a>
+                <span *ngIf="!requestCompany(row)?.group_link">—</span>
+              </td>
+              <td>{{ requestCompany(row)?.slot_in_a_month ?? '—' }}</td>
+              <td>{{ requestCompany(row)?.description || '—' }}</td>
               <td>{{ row.user?.revo_user_name ?? '—' }}</td>
               <td>{{ row.user?.revo_user_email ?? '—' }}</td>
               <td>{{ row.user?.revo_user_phone ?? '—' }}</td>
-              <td>{{ row.user?.revo_user_created_source ?? '—' }}</td>
-              <td class="cell-logo">
-                <img *ngIf="getLogoUrl(row.company?.[0]?.logo)" [src]="getLogoUrl(row.company?.[0]?.logo)" alt="Logo" class="logo-img" />
-                <span *ngIf="!getLogoUrl(row.company?.[0]?.logo)">—</span>
-              </td>
-              <td>{{ row.company?.[0]?.alias ?? '—' }}</td>
-              <td>{{ row.company?.[0]?.description ?? '—' }}</td>
-              <td class="cell-link">
-                <a *ngIf="row.company?.[0]?.group_link" [href]="row.company[0].group_link" target="_blank" rel="noopener">{{row.company?.[0]?.group_link}}</a>
-                <span *ngIf="!row.company?.[0]?.group_link">—</span>
-              </td>
-              <td>{{ row.company?.[0]?.company_size ?? '—' }}</td>
-              <td>{{ row.company?.[0]?.slot_in_a_month ?? '—' }}</td>
-              <td>{{ row.user?.created_on ?? '—' }}</td>
-              <td>{{ row.company?.[0]?.created_on ?? '—' }}</td>
               <td>{{ row.created_on ?? '—' }}</td>
               <td>{{ getStatusLabel(row.status) }}</td>
               <td>
@@ -209,8 +216,16 @@
   </div>
 
   <div class="cnet-list" *ngIf="visibleCompanies.length">
-    <article class="cnet-card" *ngFor="let c of visibleCompanies; let i = index">
-      <div class="cnet-card__identity">
+    <article
+      class="cnet-card"
+      *ngFor="let c of visibleCompanies; let i = index"
+      [class.cnet-card--link]="activeTab === 'companies' && companyDetailLink(c)"
+    >
+      <a
+        *ngIf="activeTab === 'companies' && companyDetailLink(c) as detailLink; else staticIdentity"
+        class="cnet-card__identity cnet-card__identity--link"
+        [routerLink]="detailLink"
+      >
         <div class="cnet-card__avatar" [attr.data-tone]="i % 6">
           <img *ngIf="companyLogo(c)" [src]="companyLogo(c)" alt="" />
           <span *ngIf="!companyLogo(c)">{{ companyInitials(c) }}</span>
@@ -232,7 +247,32 @@
             </span>
           </p>
         </div>
-      </div>
+      </a>
+      <ng-template #staticIdentity>
+        <div class="cnet-card__identity">
+          <div class="cnet-card__avatar" [attr.data-tone]="i % 6">
+            <img *ngIf="companyLogo(c)" [src]="companyLogo(c)" alt="" />
+            <span *ngIf="!companyLogo(c)">{{ companyInitials(c) }}</span>
+          </div>
+          <div class="cnet-card__copy">
+            <h2 class="cnet-card__name">{{ companyName(c) }}</h2>
+            <p class="cnet-card__meta">
+              <span>
+                <i class="fa fa-calendar-o" aria-hidden="true"></i>
+                {{ companyDatePrefix() }}
+                {{ (c.updated_on || c.created_on) ? ((c.updated_on || c.created_on) | date:'d MMM y') : '—' }}
+              </span>
+              <span *ngIf="companyProductCount(c) !== null">
+                <i class="fa fa-cube" aria-hidden="true"></i>
+                {{ companyProductCount(c) }} active {{ companyProductCount(c) === 1 ? 'product' : 'products' }}
+              </span>
+              <span *ngIf="companyProductCount(c) === null && (c.company_description || c.description)">
+                {{ c.company_description || c.description }}
+              </span>
+            </p>
+          </div>
+        </div>
+      </ng-template>
       <div class="cnet-card__actions">
         <span
           class="cnet-pill"
@@ -243,7 +283,14 @@
           {{ companyStatusLabel() }}
         </span>
         <a
-          *ngIf="companyGroupLink(c)"
+          *ngIf="activeTab === 'companies' && companyDetailLink(c) as detailLink"
+          class="cnet-open"
+          [routerLink]="detailLink"
+        >
+          View details
+        </a>
+        <a
+          *ngIf="activeTab !== 'companies' && companyGroupLink(c)"
           class="cnet-open"
           [href]="companyGroupLink(c)"
           target="_blank"
@@ -251,7 +298,14 @@
         >
           Open
         </a>
-        <button *ngIf="!companyGroupLink(c)" type="button" class="cnet-open" disabled>Open</button>
+        <button
+          *ngIf="activeTab !== 'companies' && !companyGroupLink(c)"
+          type="button"
+          class="cnet-open"
+          disabled
+        >
+          Open
+        </button>
       </div>
     </article>
   </div>

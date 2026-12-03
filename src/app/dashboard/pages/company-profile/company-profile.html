@@ -1,0 +1,213 @@
+<div class="cp-page cpf-page">
+  <header class="cp-intro">
+    <div>
+      <p class="cp-crumbs">
+        <span>Workspace</span>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <span class="is-current">Company Profile</span>
+      </p>
+      <h1 class="cp-title">Company Profile</h1>
+      <p class="cp-lede">{{ lede }}</p>
+    </div>
+    <span class="cp-status">
+      <span class="cp-status__dot" aria-hidden="true"></span>
+      All systems operational
+    </span>
+  </header>
+
+  @if (loading) {
+    <div class="cpf-skeleton" aria-busy="true" aria-live="polite">
+      <div class="cpf-skeleton__hero"></div>
+      <div class="cpf-skeleton__grid">
+        <div></div><div></div><div></div><div></div>
+      </div>
+      <p class="cp-note">Loading company profile…</p>
+    </div>
+  } @else if (error && !profile.id && !companies.length) {
+    <div class="cpf-empty cp-panel">
+      <span class="cpf-empty__icon" aria-hidden="true">
+        <i class="fa fa-building-o"></i>
+      </span>
+      <h2>No company to edit</h2>
+      <p>{{ error }}</p>
+    </div>
+  } @else {
+    <form class="cpf-form" (ngSubmit)="save()">
+      @if (isAdmin) {
+        <section class="cpf-picker cp-panel" aria-label="Select company">
+          <div class="cpf-picker__copy">
+            <p class="cp-kicker">Admin</p>
+            <h2 class="cp-panel__title">Select a company</h2>
+            <p class="cp-hint">Switch companies to review and update their public profile.</p>
+          </div>
+          <label class="cpf-picker__field">
+            <span>Company</span>
+            <select name="company" [(ngModel)]="selectedId" (ngModelChange)="selectCompany($event)">
+              @for (company of companies; track company.id) {
+                <option [value]="company.id">{{ company.label }}</option>
+              }
+            </select>
+          </label>
+        </section>
+      }
+
+      <section class="cpf-hero cp-panel" aria-label="Company identity">
+        <div class="cpf-hero__brand">
+          <div class="cpf-logo" [class.has-image]="!!logoSrc">
+            @if (logoSrc) {
+              <img [src]="logoSrc" alt="Company logo" />
+            } @else {
+              <span>{{ initials }}</span>
+            }
+          </div>
+          <div class="cpf-hero__text">
+            <div class="cpf-hero__title-row">
+              <h2>{{ profile.companyName || profile.alias || 'Untitled company' }}</h2>
+              @if (profile.status) {
+                <span class="cpf-badge" [attr.data-status]="profile.status.toLowerCase()">{{ profile.status }}</span>
+              }
+            </div>
+            <p>{{ isAdmin ? 'Update branding, contact details, and capacity for the selected company.' : 'Keep your company branding and contact details up to date.' }}</p>
+            <dl class="cpf-meta">
+              @if (profile.createdOn) {
+                <div>
+                  <dt>Created</dt>
+                  <dd>{{ profile.createdOn }}</dd>
+                </div>
+              }
+              @if (profile.updatedOn) {
+                <div>
+                  <dt>Last updated</dt>
+                  <dd>{{ profile.updatedOn }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+        </div>
+
+        <div class="cpf-upload">
+          <label class="cpf-upload__card">
+            <input type="file" accept="image/*" (change)="onLogo($event)" />
+            <span class="cpf-upload__icon" aria-hidden="true"><i class="fa fa-cloud-upload"></i></span>
+            <span class="cpf-upload__title">{{ logoSrc ? 'Replace logo' : 'Upload logo' }}</span>
+            <span class="cpf-upload__hint">PNG, JPG, or WEBP · max 2 MB</span>
+          </label>
+          @if (logoFileName) {
+            <p class="cpf-upload__file">
+              <i class="fa fa-image" aria-hidden="true"></i>
+              {{ logoFileName }}
+              <button type="button" class="cpf-upload__clear" (click)="clearLogo()" aria-label="Remove selected logo">
+                <i class="fa fa-times" aria-hidden="true"></i>
+              </button>
+            </p>
+          }
+        </div>
+      </section>
+
+      <div class="cpf-layout">
+        <section class="cp-panel cpf-card">
+          <div class="cpf-card__head">
+            <span class="cp-icon" aria-hidden="true"><i class="fa fa-id-card-o"></i></span>
+            <div>
+              <h3 class="cp-panel__title">Identity</h3>
+              <p class="cp-hint">Public name and company description.</p>
+            </div>
+          </div>
+          <div class="cpf-fields">
+            <label class="cpf-field">
+              <span>Alias <em>*</em></span>
+              <input [(ngModel)]="profile.alias" name="alias" maxlength="255" required placeholder="e.g. Acme Labs" />
+            </label>
+            <label class="cpf-field">
+              <span>Company name</span>
+              <input [(ngModel)]="profile.companyName" name="companyName" maxlength="255" placeholder="Legal / display name" />
+            </label>
+            <label class="cpf-field">
+              <span>Contact name <em>*</em></span>
+              <input [(ngModel)]="profile.name" name="name" maxlength="255" required placeholder="Primary contact" />
+            </label>
+            <label class="cpf-field cpf-field--full">
+              <span>Description</span>
+              <textarea [(ngModel)]="profile.description" name="description" rows="4" maxlength="500" placeholder="Short overview of the company…"></textarea>
+              <span class="cpf-counter">{{ profile.description.length }}/500</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="cp-panel cpf-card">
+          <div class="cpf-card__head">
+            <span class="cp-icon" aria-hidden="true"><i class="fa fa-envelope-o"></i></span>
+            <div>
+              <h3 class="cp-panel__title">Contact</h3>
+              <p class="cp-hint">How people and partners reach you.</p>
+            </div>
+          </div>
+          <div class="cpf-fields">
+            <label class="cpf-field">
+              <span>Email</span>
+              <input [(ngModel)]="profile.email" name="email" type="email" maxlength="255" placeholder="hello@company.com" />
+            </label>
+            <label class="cpf-field">
+              <span>Phone</span>
+              <input [(ngModel)]="profile.phone" name="phone" maxlength="30" placeholder="+1 555 0100" />
+            </label>
+            <label class="cpf-field cpf-field--full">
+              <span>Group link</span>
+              <input [(ngModel)]="profile.groupLink" name="groupLink" type="url" maxlength="255" placeholder="https://" />
+            </label>
+          </div>
+        </section>
+
+        <section class="cp-panel cpf-card cpf-card--wide">
+          <div class="cpf-card__head">
+            <span class="cp-icon" aria-hidden="true"><i class="fa fa-sliders"></i></span>
+            <div>
+              <h3 class="cp-panel__title">Capacity</h3>
+              <p class="cp-hint">Company size and monthly promotion slots.</p>
+            </div>
+          </div>
+          <div class="cpf-fields cpf-fields--3">
+            <label class="cpf-field">
+              <span>Company size</span>
+              <input [(ngModel)]="profile.size" name="size" maxlength="50" placeholder="e.g. 11–50" />
+            </label>
+            <label class="cpf-field">
+              <span>Slots per month</span>
+              <input [(ngModel)]="profile.slots" name="slots" maxlength="20" placeholder="e.g. 10" />
+            </label>
+            <div class="cpf-capacity-note">
+              <p class="cp-kicker">Tip</p>
+              <p>Slots control how many promotions this company can run each month.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="cpf-actions">
+        <div class="cpf-actions__status" aria-live="polite">
+          @if (error) {
+            <p class="cpf-flash cpf-flash--error"><i class="fa fa-exclamation-circle" aria-hidden="true"></i>{{ error }}</p>
+          } @else if (message) {
+            <p class="cpf-flash cpf-flash--ok"><i class="fa fa-check-circle" aria-hidden="true"></i>{{ message }}</p>
+          } @else if (dirty) {
+            <p class="cpf-flash cpf-flash--dirty"><i class="fa fa-circle" aria-hidden="true"></i>Unsaved changes</p>
+          } @else {
+            <p class="cpf-flash">No pending changes</p>
+          }
+        </div>
+        <div class="cpf-actions__buttons">
+          <button type="button" class="cp-outline" [disabled]="!dirty || saving" (click)="reset()">Reset</button>
+          <button type="submit" class="cp-btn" [disabled]="!dirty || saving">
+            @if (saving) {
+              <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+              Saving…
+            } @else {
+              <i class="fa fa-save" aria-hidden="true"></i>
+              Save profile
+            }
+          </button>
+        </div>
+      </footer>
+    </form>
+  }
+</div>

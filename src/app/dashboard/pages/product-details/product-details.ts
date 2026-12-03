@@ -20,6 +20,7 @@ import {
   showingFrom,
   showingTo,
 } from '../products/products-pagination.model';
+import { promptPromoteLess } from '../../promote-less';
 
 export interface SubmissionFieldColumn {
   key: string;
@@ -34,8 +35,7 @@ export interface SubmissionFieldColumn {
   styleUrl: './product-details.css',
 })
 export class ProductDetails implements OnInit, OnDestroy {
-  token: any =
-    getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ)?.token || null;
+  token: any = null;
   role: number | null = null;
   productId = '';
   //promoteId = '';
@@ -84,18 +84,22 @@ export class ProductDetails implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    const tokenObj = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ);
+    this.token = tokenObj?.token || null;
     const storedRole = getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE);
+    const roleFromToken =
+      tokenObj?.role ?? tokenObj?.default_role ?? tokenObj?.user?.default_role;
     this.role =
       storedRole != null && storedRole !== ''
         ? Number(storedRole)
-        : null;
+        : roleFromToken != null && roleFromToken !== ''
+          ? Number(roleFromToken)
+          : null;
 
     this.route.params.subscribe((params) => {
       this.productId = params['id'];
-      
-      if(this.role==ENTITY_TYPE_IDS.USER){
-        this.promoteId = params['promote_id'];
-      }
+      // Prefer promote_id from the URL whenever present (user promoted detail).
+      this.promoteId = params['promote_id'] || this.promoteId || '';
       // if(this.promotedStatus == 'promoted'){
       //   this.promoteId = params['promote_id'];
       // }else{
@@ -185,17 +189,142 @@ export class ProductDetails implements OnInit, OnDestroy {
   }
 
   get photoUrl(): string | null {
-    if (!this.product?.photo) {
+    const photo =
+      this.product?.photo ||
+      this.product?.product_photo ||
+      this.product?.product_image ||
+      this.product?.image;
+    return typeof photo === 'string' ? this.resolveMediaUrl(photo, 'products') : null;
+  }
+
+  get productLink(): string {
+    return String(this.product?.product_link || this.product?.link || '').trim();
+  }
+
+  get displayCompany(): Record<string, unknown> | null {
+    const source = this.product;
+    if (!source || typeof source !== 'object') {
       return null;
     }
-    return this.imageBaseUrl + 'products/' + this.product.photo;
+    const candidates = [
+      source.company,
+      source.company_details,
+      source.company_info,
+    ];
+    for (const candidate of candidates) {
+      if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+        return candidate as Record<string, unknown>;
+      }
+    }
+    const flatCompany: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(source)) {
+      if (!key.startsWith('company_') || value == null || value === '') {
+        continue;
+      }
+      flatCompany[key.replace(/^company_/, '')] = value;
+    }
+    return Object.keys(flatCompany).length ? flatCompany : null;
+  }
+
+  get companyDisplayName(): string {
+    const c = this.displayCompany;
+    if (c) {
+      return String(
+        c['name'] ||
+          c['company_name'] ||
+          c['alias'] ||
+          c['company_alias'] ||
+          c['title'] ||
+          this.productPromotedByLabel ||
+          '—',
+      );
+    }
+    return String(
+      this.product?.company_name ||
+        this.product?.company_alias ||
+        this.productPromotedByLabel ||
+        '—',
+    );
+  }
+
+  get companyLogoUrl(): string | null {
+    const c = this.displayCompany;
+    const logo =
+      (c &&
+        (c['logo'] ||
+          c['company_logo'] ||
+          c['company_image'] ||
+          c['image'] ||
+          c['profile_pic'])) ||
+      this.product?.company_image ||
+      this.product?.company_logo ||
+      this.product?.logo;
+    if (typeof logo !== 'string' || !logo.trim()) {
+      return null;
+    }
+    const role = Number(c?.['role'] ?? this.product?.role ?? 0);
+    const type = String(
+      this.product?.promoted_by_name?.type || this.product?.promoted_by_type || '',
+    )
+      .trim()
+      .toLowerCase();
+    const folder: 'companies' | 'mediators' =
+      role === ENTITY_TYPE_IDS.MEDIATOR || type === 'mediator'
+        ? 'mediators'
+        : 'companies';
+    return this.resolveMediaUrl(logo, folder);
+  }
+
+  private resolveMediaUrl(
+    path: string,
+    folder: 'products' | 'companies' | 'mediators',
+  ): string | null {
+    if (!path) {
+      return null;
+    }
+    if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+      return path;
+    }
+    const base = this.imageBaseUrl.endsWith('/')
+      ? this.imageBaseUrl
+      : `${this.imageBaseUrl}/`;
+    return `${base}${folder}/${path.startsWith('/') ? path.slice(1) : path}`;
   }
 
   get productMeta(): string {
+    if (this.isUser) {
+      const brand =
+        this.product?.brand_name ||
+        (this.product?.brand_id != null ? '#' + this.product.brand_id : '');
+      return brand ? String(brand) : '';
+    }
     const product = this.product;
+    const nested = product?.promoted_by_name;
+    const promoter =
+      nested && typeof nested === 'object'
+        ? String(nested.name || nested.alias || '').trim()
+        : String(product?.promoter_name || product?.promoted_by || nested || '').trim();
+    const typeRaw = String(
+      (nested && typeof nested === 'object' ? nested.type : '') ||
+        product?.promoted_by_type ||
+        product?.promoter_type ||
+        '',
+    )
+      .trim()
+      .toLowerCase();
+    const promoterType =
+      typeRaw === 'mediator'
+        ? 'Mediator'
+        : typeRaw === 'company'
+          ? 'Company'
+          : typeRaw
+            ? typeRaw.charAt(0).toUpperCase() + typeRaw.slice(1)
+            : '';
     const parts = [
       product?.brand_name || (product?.brand_id != null ? '#' + product.brand_id : ''),
-      product?.company_name || product?.company || '',
+      promoter
+        ? `Promoted by ${promoter}${promoterType ? ` (${promoterType})` : ''}`
+        : product?.company_name || product?.company || '',
       product?.marketplace || product?.platform || product?.channel || '',
     ].filter((part) => part != null && String(part).trim() !== '');
     return parts.join(' · ');
@@ -224,6 +353,81 @@ export class ProductDetails implements OnInit, OnDestroy {
     return String(this.product?.refund_submission_count || 0);
   }
 
+  get productPromotedByLabel(): string {
+    const nested = this.product?.promoted_by_name;
+    if (nested && typeof nested === 'object') {
+      return String(nested.name || nested.alias || '').trim();
+    }
+    return String(
+      this.product?.promoter_name || this.product?.promoted_by || nested || '',
+    ).trim();
+  }
+
+  get productPromoterTypeLabel(): string {
+    const nested = this.product?.promoted_by_name;
+    const raw = String(
+      (nested && typeof nested === 'object' ? nested.type : '') ||
+        this.product?.promoted_by_type ||
+        this.product?.promoter_type ||
+        '',
+    )
+      .trim()
+      .toLowerCase();
+    if (raw === 'mediator') return 'Mediator';
+    if (raw === 'company') return 'Company';
+    return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '';
+  }
+
+  get productLessLabel(): string {
+    const value = this.isMediator
+      ? this.product?.mediator_less ?? this.product?.promote_less
+      : this.isUser
+        ? this.product?.promote_less ?? this.product?.less
+        : this.product?.promote_less ?? this.product?.less ?? this.product?.company_less;
+    return this.formatLessAmount(value);
+  }
+
+  get companyLessLabel(): string {
+    return this.formatLessAmount(this.product?.company_less ?? this.product?.less);
+  }
+
+  private formatLessAmount(value: unknown): string {
+    if (value == null || value === '') {
+      return '';
+    }
+    const num = Number(value);
+    if (!Number.isFinite(num)) {
+      return String(value);
+    }
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 2,
+    }).format(num);
+  }
+
+  /** Product-wide used capacity (submissions + default completed). */
+  get usedOrderCapacity(): number {
+    return (
+      Number(
+        this.product?.total_submission_count ?? this.product?.submission_count ?? 0,
+      ) + Number(this.product?.default_completed_order ?? 0)
+    );
+  }
+
+  get isOrderLimitReached(): boolean {
+    const limit = Number(this.product?.order_limit ?? 0);
+    return limit > 0 && this.usedOrderCapacity >= limit;
+  }
+
+  get canOpenForm(): boolean {
+    if (!this.isUser || !this.product || this.isOrderLimitReached) {
+      return false;
+    }
+    const max = Number(this.product.max_submission_by_one ?? 0);
+    return max > 0 && max > Number(this.userSubmissionCount || 0);
+  }
+
   get capacityRemainingLabel(): string {
     const limitRaw = this.product?.order_limit;
     if (limitRaw == null || limitRaw === '') {
@@ -233,8 +437,7 @@ export class ProductDetails implements OnInit, OnDestroy {
     if (!Number.isFinite(limit)) {
       return String(limitRaw);
     }
-    const used = Number(this.product?.submission_count || 0);
-    return `${Math.max(limit - used, 0)} / ${limit}`;
+    return `${Math.max(limit - this.usedOrderCapacity, 0)} / ${limit}`;
   }
 
   get promotionLabel(): string {
@@ -337,11 +540,28 @@ export class ProductDetails implements OnInit, OnDestroy {
     return String(value);
   }
 
-  canRequestRefund(s: { refund_submission_count?: unknown }): boolean {
-    return this.isUser && this.refundCount(s) === 0;
+  canRequestRefund(s: {
+    refund_submission_count?: unknown;
+    refund_accept_status?: unknown;
+  }): boolean {
+    if (!this.isUser) {
+      return false;
+    }
+    // First refund, or re-apply after rejection (accept_status = 2).
+    if (this.refundCount(s) === 0) {
+      return true;
+    }
+    return this.getRefundAcceptStatus(s) === 2;
   }
 
-  canViewRefund(s: { refund_submission_count?: unknown }): boolean {
+  canViewRefund(s: {
+    refund_submission_count?: unknown;
+    refund_accept_status?: unknown;
+  }): boolean {
+    // Hide View when the only action is re-apply after reject (Refund button shown).
+    if (this.canRequestRefund(s) && this.isRefundRejected(s)) {
+      return false;
+    }
     return this.refundCount(s) > 0;
   }
 
@@ -394,6 +614,39 @@ export class ProductDetails implements OnInit, OnDestroy {
     return this.getRefundAcceptStatus(s) === 0 && s.refund_submission_count == 1;
   }
 
+  getRefundStatusKey(s: {
+    refund_submission_count?: unknown;
+    refund_accept_status?: unknown;
+  }): 'none' | 'under_review' | 'refunded' | 'refund_rejected' {
+    if (this.getRefundSubmissionCount(s) <= 0) {
+      return 'none';
+    }
+    const status = this.getRefundAcceptStatus(s);
+    if (status === 1) {
+      return 'refunded';
+    }
+    if (status === 2) {
+      return 'refund_rejected';
+    }
+    return 'under_review';
+  }
+
+  getRefundStatusLabel(s: {
+    refund_submission_count?: unknown;
+    refund_accept_status?: unknown;
+  }): string {
+    const key = this.getRefundStatusKey(s);
+    if (key === 'none') {
+      return '—';
+    }
+    if (key === 'refunded') {
+      return 'Accepted';
+    }
+    if (key === 'refund_rejected') {
+      return 'Rejected';
+    }
+    return 'Pending';
+  }
 
   getRefundAcceptStatusLabel(s: {
     refund_accept_status?: unknown;
@@ -588,9 +841,17 @@ export class ProductDetails implements OnInit, OnDestroy {
     });
   }
 
-  // private get promoteId(): string | number | null {
-  //   return this.product?.promote_id ?? this.productId ?? null;
-  // }
+  /** promote_id used by submission list APIs */
+  private get submissionLookupId(): string | number | null {
+    if (this.isUser) {
+      return this.promoteId || this.product?.promote_id || null;
+    }
+    return (
+      this.product?.promote_id ??
+      this.promoteId ??
+      null
+    );
+  }
 
   private loadProduct(): void {
     this.loading = true;
@@ -601,8 +862,13 @@ export class ProductDetails implements OnInit, OnDestroy {
       api$ = this.apiService.getMediatorProductsById(this.token, this.productId);
     }else if(this.isCompany){
       api$ = this.apiService.getCompanyProductById(this.token, this.productId);
-    }else{
+    }else if (this.promoteId) {
       api$ = this.apiService.getProductById(this.token, this.promoteId);
+    } else {
+      this.loading = false;
+      this.error = 'Product not found.';
+      this.cdr.detectChanges();
+      return;
     }
     
     // const api$ =
@@ -618,6 +884,9 @@ export class ProductDetails implements OnInit, OnDestroy {
           this.loading = false;
           this.cdr.detectChanges();
           return;
+        }
+        if (this.product?.promote_id != null && this.product.promote_id !== '') {
+          this.promoteId = String(this.product.promote_id);
         }
         this.loading = false;
         this.promotionUpdating = false;
@@ -642,15 +911,9 @@ export class ProductDetails implements OnInit, OnDestroy {
 
   userSubmissionCount:any=0;
   private loadSubmissions(page: number = this.submissionCurrentPage): void {
-    //const promoteId = this.promoteId;
-    var productId = this.productId;
-
-    if(this.role==ENTITY_TYPE_IDS.USER){
-      productId = this.promoteId;
-    }else{
-      productId = this.productId;
-    }
-    if (!this.token || !productId) {
+    // Form-submission APIs are keyed by promote_id, not product id.
+    const submissionKey = this.submissionLookupId;
+    if (!this.token || !submissionKey) {
       return;
     }
 
@@ -663,21 +926,21 @@ export class ProductDetails implements OnInit, OnDestroy {
     if (this.isUser) {
       api$ = this.apiService.getUserFromSubmission(
         this.token,
-        productId,
+        submissionKey,
         page,
         perPage
       );
     } else if (this.isMediator) {
       api$ = this.apiService.getMediatorFromSubmission(
         this.token,
-        productId,
+        submissionKey,
         page,
         perPage
       );
     } else {
       api$ = this.apiService.getFormSubmissions(
         this.token,
-        productId,
+        submissionKey,
         page,
         perPage
       );
@@ -1063,7 +1326,18 @@ export class ProductDetails implements OnInit, OnDestroy {
   }
 
   openForm(): void {
+    if (this.isOrderLimitReached) {
+      this.showCopyToast(
+        'This product has reached its order limit. No more submissions are allowed.',
+        false,
+      );
+      return;
+    }
     const id = this.product?.promote_id ?? this.promoteId;
+    if (id == null || id === '') {
+      this.showCopyToast('Form link is not available yet.', false);
+      return;
+    }
     this.router.navigate(['/form', id]);
   }
 
@@ -1123,7 +1397,6 @@ export class ProductDetails implements OnInit, OnDestroy {
   }
 
   private updateProductPromotionStatus(status: number): void {
-    console.log(this.product);
     if (this.product?.form_status == 1) {
       const productId = this.product?.id ?? this.productId;
       if (!productId) {
@@ -1131,29 +1404,41 @@ export class ProductDetails implements OnInit, OnDestroy {
         return;
       }
 
+      const payload: { id: any; status: number; less?: number } = {
+        id: productId,
+        status,
+      };
+      if (status === 1) {
+        const less = promptPromoteLess(
+          this.product?.promote_less ?? this.product?.less,
+        );
+        if (less === null) {
+          return;
+        }
+        payload.less = less;
+      }
+
       this.promotionUpdating = true;
-      this.apiService
-        .promotedemoteProduct(this.token, { id: productId, status })
-        .subscribe({
-          next: () => {
-            this.loadProduct();
-            this.cdr.detectChanges();
-          },
-          error: (error: unknown) => {
-            console.error(error);
-            this.promotionUpdating = false;
-            const err = error as {
-              error?: { message?: string };
-              message?: string;
-            };
-            alert(
-              err?.error?.message ||
-                err?.message ||
-                'Failed to update promotion status.'
-            );
-            this.cdr.detectChanges();
-          },
-        });
+      this.apiService.promotedemoteProduct(this.token, payload).subscribe({
+        next: () => {
+          this.loadProduct();
+          this.cdr.markForCheck();
+        },
+        error: (error: unknown) => {
+          console.error(error);
+          this.promotionUpdating = false;
+          const err = error as {
+            error?: { message?: string };
+            message?: string;
+          };
+          alert(
+            err?.error?.message ||
+              err?.message ||
+              'Failed to update promotion status.',
+          );
+          this.cdr.markForCheck();
+        },
+      });
       return;
     }
 
@@ -1167,31 +1452,40 @@ export class ProductDetails implements OnInit, OnDestroy {
       return;
     }
 
+    const payload: { product_id: any; status: number; less?: number } = {
+      product_id: productId,
+      status,
+    };
+    if (status === 1) {
+      const less = promptPromoteLess(
+        this.product?.promote_less ?? this.product?.company_less ?? this.product?.less,
+      );
+      if (less === null) {
+        return;
+      }
+      payload.less = less;
+    }
+
     this.promotionUpdating = true;
-    this.apiService
-      .promotedemoteMediatorProduct(this.token, {
-        product_id: productId,
-        status,
-      })
-      .subscribe({
-        next: () => {
-          this.loadProduct();
-          this.cdr.detectChanges();
-        },
-        error: (error: unknown) => {
-          console.error(error);
-          this.promotionUpdating = false;
-          const err = error as {
-            error?: { message?: string };
-            message?: string;
-          };
-          alert(
-            err?.error?.message ||
-              err?.message ||
-              'Failed to update promotion status.'
-          );
-          this.cdr.detectChanges();
-        },
-      });
+    this.apiService.promotedemoteMediatorProduct(this.token, payload).subscribe({
+      next: () => {
+        this.loadProduct();
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        console.error(error);
+        this.promotionUpdating = false;
+        const err = error as {
+          error?: { message?: string };
+          message?: string;
+        };
+        alert(
+          err?.error?.message ||
+            err?.message ||
+            'Failed to update promotion status.',
+        );
+        this.cdr.markForCheck();
+      },
+    });
   }
 }
