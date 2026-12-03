@@ -448,6 +448,15 @@
   word-break: break-word;
 }
 
+.ud-answer-link {
+  color: #2563eb;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  word-break: break-all;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .ud-answers img {
   display: block;
   max-width: 100%;

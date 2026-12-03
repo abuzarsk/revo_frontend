@@ -1,5 +1,12 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectorRef,
+  Component,
+  Inject,
+  OnInit,
+  PLATFORM_ID,
+} from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 import {
   ENTITY_TYPE_IDS,
@@ -28,15 +35,30 @@ export class CompanyCampaigns implements OnInit {
   loading = true;
   loadError = '';
 
-  private token = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ)?.token || '';
+  private token = '';
+  private browserReady = false;
 
   constructor(
     private api: Apiservice,
     private cdr: ChangeDetectorRef,
     private router: Router,
-  ) {}
+    @Inject(PLATFORM_ID) private platformId: object,
+  ) {
+    afterNextRender(() => this.initFromBrowser());
+  }
 
   ngOnInit(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      this.initFromBrowser();
+    }
+  }
+
+  private initFromBrowser(): void {
+    if (!isPlatformBrowser(this.platformId) || this.browserReady) {
+      return;
+    }
+    this.browserReady = true;
+    this.token = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ)?.token || '';
     const role = Number(getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE));
     if (role !== ENTITY_TYPE_IDS.COMPANY) {
       this.router.navigate(['/']);

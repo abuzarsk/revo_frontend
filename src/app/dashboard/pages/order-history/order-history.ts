@@ -921,6 +921,11 @@ export class OrderHistory implements OnInit {
         ? String((field as { type: unknown }).type).toLowerCase()
         : '';
 
+    const keyLabel = key.toLowerCase().replace(/[_-]+/g, ' ');
+    if (/review\s*link/.test(keyLabel)) {
+      return null;
+    }
+
     const looksLikeImageField =
       key.includes('screenshot') ||
       key.includes('image') ||

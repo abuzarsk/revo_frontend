@@ -733,7 +733,7 @@ export class Apiservice {
     token: string,
     page: number = 1,
     perPage: number = 10,
-    filters?: { product_id?: string; status?: string; q?: string },
+    filters?: { product_id?: string; status?: string; q?: string; id?: string | number },
   ) {
     const params = new URLSearchParams();
     params.set('page', String(page));
@@ -746,6 +746,9 @@ export class Apiservice {
     }
     if (filters?.q) {
       params.set('q', filters.q);
+    }
+    if (filters?.id != null && String(filters.id).trim() !== '') {
+      params.set('id', String(filters.id));
     }
     return this.http.get(
       environment.apiBaseUrl + 'company/submissions?' + params.toString(),

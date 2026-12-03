@@ -515,12 +515,7 @@ export class ProductDetails implements OnInit, OnDestroy {
     submission: Record<string, unknown>,
     col: SubmissionFieldColumn
   ): string {
-    const payload =
-      col.source === 'refund_submission_text'
-        ? submission['refund_submission_text']
-        : submission['submission'];
-    const data = this.parseSubmissionPayload(payload);
-    const field = data[col.key];
+    const field = this.getSubmissionField(submission, col);
     if (field == null) {
       return '—';
     }
@@ -528,6 +523,112 @@ export class ProductDetails implements OnInit, OnDestroy {
       return this.formatValue((field as { value: unknown }).value);
     }
     return this.formatValue(field);
+  }
+
+  getSubmissionColumnImageUrl(
+    submission: Record<string, unknown>,
+    col: SubmissionFieldColumn
+  ): string | null {
+    const field = this.getSubmissionField(submission, col);
+    if (field == null) {
+      return null;
+    }
+    const value =
+      typeof field === 'object' && field !== null && 'value' in field
+        ? (field as { value: unknown }).value
+        : field;
+    const type =
+      typeof field === 'object' && field !== null && 'type' in field
+        ? String((field as { type: unknown }).type || '')
+        : '';
+    return this.resolveSubmissionImageUrl(col.key, col.label, type, value);
+  }
+
+  private getSubmissionField(
+    submission: Record<string, unknown>,
+    col: SubmissionFieldColumn
+  ): unknown {
+    const payload =
+      col.source === 'refund_submission_text'
+        ? submission['refund_submission_text']
+        : submission['submission'];
+    const data = this.parseSubmissionPayload(payload);
+    return data[col.key];
+  }
+
+  private isReviewLinkField(key: string, label: string): boolean {
+    return /review\s*link/i.test(`${key} ${label}`.replace(/[_-]+/g, ' '));
+  }
+
+  getSubmissionColumnLinkUrl(
+    submission: Record<string, unknown>,
+    col: SubmissionFieldColumn
+  ): string | null {
+    if (this.getSubmissionColumnImageUrl(submission, col)) {
+      return null;
+    }
+    const value = this.getSubmissionColumnValue(submission, col).trim();
+    if (!value || value === '—') {
+      return null;
+    }
+    if (/^https?:\/\//i.test(value)) {
+      return value;
+    }
+    if (
+      this.isReviewLinkField(col.key, col.label) &&
+      /^[\w.-]+\.[a-z]{2,}([/?#].*)?$/i.test(value)
+    ) {
+      return `https://${value}`;
+    }
+    return null;
+  }
+
+  private resolveSubmissionImageUrl(
+    key: string,
+    label: string,
+    type: string,
+    value: unknown
+  ): string | null {
+    const text = value == null ? '' : String(value).trim();
+    if (!text || text === '—') {
+      return null;
+    }
+    // Review link must stay a clickable URL, never an image preview.
+    if (this.isReviewLinkField(key, label)) {
+      return null;
+    }
+    const kind = String(type || '').toLowerCase();
+    const looksLikeImage =
+      kind.includes('image') ||
+      kind === 'file' ||
+      kind === 'image_upload' ||
+      /image_upload|photo|screenshot|image/i.test(`${key} ${label}`) ||
+      /\.(png|jpe?g|gif|webp|bmp|svg)(\?\S*)?$/i.test(text);
+    if (!looksLikeImage) {
+      return null;
+    }
+    if (/^https?:\/\//i.test(text) || text.startsWith('data:')) {
+      return text;
+    }
+    const apiBase = environment.apiBaseUrl.endsWith('/')
+      ? environment.apiBaseUrl
+      : `${environment.apiBaseUrl}/`;
+    const imageBase = this.imageBaseUrl.endsWith('/')
+      ? this.imageBaseUrl
+      : `${this.imageBaseUrl}/`;
+    const normalized = text.replace(/\\/g, '/').replace(/^\/+/, '');
+    const uploadsMatch = normalized.match(/(?:^|\/)(uploads\/.+)$/i);
+    if (uploadsMatch?.[1]) {
+      return `${apiBase}${uploadsMatch[1]}`;
+    }
+    if (normalized.includes('/')) {
+      return `${imageBase}${normalized.replace(/^uploads\//i, '')}`;
+    }
+    const folder =
+      kind.includes('refund') || /refund/i.test(`${key} ${label}`)
+        ? IMAGE_FOLDERS.REFUNDS
+        : IMAGE_FOLDERS.FORM_IMAGES;
+    return `${imageBase}${folder}/${normalized}`;
   }
 
   formatValue(value: unknown): string {

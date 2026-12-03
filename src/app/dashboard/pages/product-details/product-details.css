@@ -586,6 +586,28 @@
   background: #fffbeb;
 }
 
+.submission-cell__image-link {
+  display: inline-flex;
+}
+
+.submission-cell__text-link {
+  color: #2563eb;
+  font-weight: 600;
+  word-break: break-all;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.submission-cell__image {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+}
+
 .submissions-data-table thead .submission-head--refund {
   background: #fef3c7;
   color: #92400e;

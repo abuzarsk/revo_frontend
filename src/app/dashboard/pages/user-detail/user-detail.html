@@ -124,7 +124,14 @@
                     >
                       <img [src]="field.value" [alt]="field.label" />
                     </a>
-                    <p *ngIf="!field.image">{{ field.value || '—' }}</p>
+                    <a
+                      *ngIf="!field.image && isHttpUrl(field.value)"
+                      class="ud-answer-link"
+                      [href]="field.value"
+                      target="_blank"
+                      rel="noopener"
+                    >{{ field.value }}</a>
+                    <p *ngIf="!field.image && !isHttpUrl(field.value)">{{ field.value || '—' }}</p>
                   </article>
                 </div>
               </td>

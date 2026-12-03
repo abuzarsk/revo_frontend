@@ -5,9 +5,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ENTITY_TYPE_IDS,
   getTokenFromLocalStorage,
+  IMAGE_FOLDERS,
   ROUTES,
   STORAGE_KEYS,
 } from '../../../../constants';
+import { environment } from '../../../../environments/environment';
 import { Apiservice } from '../../../../services/apiservice';
 import { readRoleId } from '../member/member-role';
 
@@ -183,11 +185,13 @@ export class UserDetail implements OnInit {
         .map((el) => {
           const matched = this.resolveAnswer(answers, answersByLabel, el.id, el.label, row);
           const value = this.answerValue(matched);
+          const label = el.label || this.answerLabel(matched) || el.id;
+          const image = this.isImageField(el.id, el.type, value, label);
           return {
             id: el.id,
-            label: el.label || this.answerLabel(matched) || el.id,
-            value,
-            image: this.isImageField(el.id, el.type, value),
+            label,
+            value: image ? this.resolveFormImageUrl(value) || value : value,
+            image,
           };
         });
       // If fixed-id form schema does not match older submission keys, show raw answers.
@@ -206,11 +210,17 @@ export class UserDetail implements OnInit {
   private fieldsFromAnswers(answers: Record<string, unknown>): DetailField[] {
     return Object.entries(answers).map(([id, answer]) => {
       const value = this.answerValue(answer);
+      const answerType =
+        answer && typeof answer === 'object' && answer !== null && 'type' in answer
+          ? String((answer as { type?: unknown }).type || '')
+          : '';
+      const label = this.answerLabel(answer) || id;
+      const image = this.isImageField(id, answerType, value, label);
       return {
         id,
-        label: this.answerLabel(answer) || id,
-        value,
-        image: this.isImageField(id, '', value),
+        label,
+        value: image ? this.resolveFormImageUrl(value) || value : value,
+        image,
       };
     });
   }
@@ -432,14 +442,49 @@ export class UserDetail implements OnInit {
     return '';
   }
 
-  private isImageField(id: string, type: string, value: string): boolean {
+  isHttpUrl(value: string | null | undefined): boolean {
+    return /^https?:\/\//i.test(String(value || '').trim());
+  }
+
+  private isImageField(id: string, type: string, value: string, label = ''): boolean {
+    if (/review\s*link/i.test(`${id} ${label}`.replace(/[_-]+/g, ' '))) {
+      return false;
+    }
     const kind = type.toLowerCase();
     if (kind.includes('image') || kind === 'file' || kind === 'image_upload') {
       return !!value.trim();
     }
-    if (/image_upload|photo|screenshot/i.test(id) && value.trim() !== '') {
+    if (/image_upload|photo|screenshot|image/i.test(id) && value.trim() !== '') {
       return true;
     }
-    return /^https?:\/\/\S+\.(png|jpe?g|gif|webp|bmp|svg)(\?\S*)?$/i.test(value);
+    return (
+      /^https?:\/\/\S+\.(png|jpe?g|gif|webp|bmp|svg)(\?\S*)?$/i.test(value) ||
+      /\.(png|jpe?g|gif|webp|bmp|svg)(\?\S*)?$/i.test(value)
+    );
+  }
+
+  private resolveFormImageUrl(value: string): string | null {
+    const trimmed = String(value || '').trim();
+    if (!trimmed) {
+      return null;
+    }
+    if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:')) {
+      return trimmed;
+    }
+    const apiBase = environment.apiBaseUrl.endsWith('/')
+      ? environment.apiBaseUrl
+      : `${environment.apiBaseUrl}/`;
+    const imageBase = environment.imageBaseUrl.endsWith('/')
+      ? environment.imageBaseUrl
+      : `${environment.imageBaseUrl}/`;
+    const normalized = trimmed.replace(/\\/g, '/').replace(/^\/+/, '');
+    const uploadsMatch = normalized.match(/(?:^|\/)(uploads\/.+)$/i);
+    if (uploadsMatch?.[1]) {
+      return `${apiBase}${uploadsMatch[1]}`;
+    }
+    if (normalized.includes('/')) {
+      return `${imageBase}${normalized.replace(/^uploads\//i, '')}`;
+    }
+    return `${imageBase}${IMAGE_FOLDERS.FORM_IMAGES}/${normalized}`;
   }
 }

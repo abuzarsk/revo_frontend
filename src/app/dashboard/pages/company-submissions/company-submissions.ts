@@ -1,11 +1,21 @@
-import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectorRef,
+  Component,
+  Inject,
+  OnDestroy,
+  OnInit,
+  PLATFORM_ID,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import {
   ENTITY_TYPE_IDS,
   getTokenFromLocalStorage,
   IMAGE_FOLDERS,
+  ROUTES,
   STORAGE_KEYS,
 } from '../../../../constants/app.constants';
 import { environment } from '../../../../environments/environment';
@@ -46,6 +56,8 @@ interface DetailField {
   required: boolean;
   value: string;
   checked: boolean;
+  imageUrl: string | null;
+  linkUrl: string | null;
 }
 
 interface HistoryEvent {
@@ -103,29 +115,59 @@ export class CompanySubmissions implements OnInit, OnDestroy {
     { key: 'paid', label: 'Refund paid', badge: 'cp-badge--paid' },
   ];
 
-  private token =
-    getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ)?.token || '';
+  private token = '';
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private browserReady = false;
+  private routeSub: Subscription | null = null;
+  detailId: string | null = null;
+  private syncingRoute = false;
 
   constructor(
     private api: Apiservice,
     private cdr: ChangeDetectorRef,
-    private router: Router
-  ) {}
+    private router: Router,
+    private route: ActivatedRoute,
+    @Inject(PLATFORM_ID) private platformId: object,
+  ) {
+    // Hydration does not re-run ngOnInit; load after first browser render.
+    afterNextRender(() => this.initFromBrowser());
+  }
 
   ngOnInit(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      this.initFromBrowser();
+    }
+  }
+
+  private initFromBrowser(): void {
+    if (!isPlatformBrowser(this.platformId) || this.browserReady) {
+      return;
+    }
+    this.browserReady = true;
+    this.token = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ)?.token || '';
     const role = Number(getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE));
     if (role !== ENTITY_TYPE_IDS.COMPANY) {
       this.router.navigate(['/']);
       return;
     }
-    this.load(1);
+    this.routeSub = this.route.paramMap.subscribe((params) => {
+      const nextId = params.get('id');
+      this.detailId = nextId && nextId.trim() !== '' ? nextId.trim() : null;
+      if (this.detailId) {
+        this.loadDetail(this.detailId);
+      } else {
+        this.selected = null;
+        this.pendingAction = null;
+        this.load(this.page || 1);
+      }
+    });
   }
 
   ngOnDestroy(): void {
     if (this.searchTimer) {
       clearTimeout(this.searchTimer);
     }
+    this.routeSub?.unsubscribe();
     this.clearReviewImage();
   }
 
@@ -177,17 +219,25 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   }
 
   openRow(row: SubmissionRow): void {
-    this.selected = row;
     this.pendingAction = null;
     this.reviewRemark = '';
     this.feedback = '';
+    this.selected = row;
+    this.syncingRoute = true;
+    this.router.navigate(['/', ROUTES.SUBMISSIONS, row.id]).finally(() => {
+      this.syncingRoute = false;
+    });
   }
 
   closeDetail(): void {
-    this.selected = null;
     this.pendingAction = null;
     this.reviewRemark = '';
     this.feedback = '';
+    this.selected = null;
+    this.syncingRoute = true;
+    this.router.navigate(['/', ROUTES.SUBMISSIONS]).finally(() => {
+      this.syncingRoute = false;
+    });
   }
 
   fieldsFor(row: SubmissionRow): DetailField[] {
@@ -200,34 +250,191 @@ export class CompanySubmissions implements OnInit, OnDestroy {
 
   private detailFields(submission: unknown, formJson: unknown): DetailField[] {
     const answers = this.parseObject(submission);
+    const answersByLabel = this.indexAnswersByLabel(answers);
     const elements = this.parseElements(formJson);
     if (elements.length) {
-      return elements
-        .filter((element) => !['heading', 'divider', 'button'].includes(element.type))
+      const fields = elements
+        .filter(
+          (element) =>
+            !['heading', 'divider', 'button', 'paragraph', 'html', 'section'].includes(
+              element.type,
+            ),
+        )
         .map((element) => {
-          const answer = answers[element.id];
+          const answer = this.resolveAnswer(
+            answers,
+            answersByLabel,
+            element.id,
+            element.label,
+          );
           const value = this.answerValue(answer);
+          const answerType =
+            answer && typeof answer === 'object' && answer !== null && 'type' in answer
+              ? String((answer as { type?: unknown }).type || '')
+              : '';
+          const type = element.type || answerType || 'text';
+          const label = element.label || this.answerLabel(answer) || element.id;
           return {
             id: element.id,
-            type: element.type,
-            label: element.label || this.answerLabel(answer) || element.id,
+            type,
+            label,
             required: !!element.required,
             value,
             checked: value === 'true' || value === '1' || value === 'yes',
+            imageUrl: this.resolveFormImageUrl(type, element.id, label, value),
+            linkUrl: this.resolveFieldLinkUrl(element.id, label, type, value),
           };
         });
+      // Older submissions used dynamic field ids; fall back to raw answers if schema ids miss.
+      if (fields.every((field) => !field.value) && Object.keys(answers).length) {
+        return this.fieldsFromAnswers(answers);
+      }
+      return fields;
     }
+    return this.fieldsFromAnswers(answers);
+  }
+
+  private fieldsFromAnswers(answers: Record<string, unknown>): DetailField[] {
     return Object.entries(answers).map(([id, answer]) => {
       const value = this.answerValue(answer);
+      const answerType =
+        answer && typeof answer === 'object' && answer !== null && 'type' in answer
+          ? String((answer as { type?: unknown }).type || '')
+          : '';
+      const type = answerType || 'text';
+      const label = this.answerLabel(answer) || id;
       return {
         id,
-        type: 'text',
-        label: this.answerLabel(answer) || id,
+        type,
+        label,
         required: false,
         value,
         checked: false,
+        imageUrl: this.resolveFormImageUrl(type, id, label, value),
+        linkUrl: this.resolveFieldLinkUrl(id, label, type, value),
       };
     });
+  }
+
+  private indexAnswersByLabel(answers: Record<string, unknown>): Map<string, unknown> {
+    const map = new Map<string, unknown>();
+    for (const answer of Object.values(answers)) {
+      const label = this.normalizeLabel(this.answerLabel(answer));
+      if (label && !map.has(label)) {
+        map.set(label, answer);
+      }
+    }
+    return map;
+  }
+
+  private resolveAnswer(
+    answers: Record<string, unknown>,
+    answersByLabel: Map<string, unknown>,
+    id: string,
+    label: string,
+  ): unknown {
+    if (answers[id] != null) {
+      return answers[id];
+    }
+    const normalized = this.normalizeLabel(label);
+    if (normalized && answersByLabel.has(normalized)) {
+      return answersByLabel.get(normalized);
+    }
+    for (const [answerLabel, answer] of answersByLabel.entries()) {
+      if (
+        (normalized.includes('order id') && answerLabel.includes('order id')) ||
+        (normalized.includes('order amount') &&
+          (answerLabel.includes('order amt') || answerLabel.includes('order amount'))) ||
+        (normalized.includes('reviewer') && answerLabel.includes('reviewer')) ||
+        (normalized.includes('deal type') && answerLabel.includes('deal type')) ||
+        (normalized.includes('image') && answerLabel.includes('image')) ||
+        (normalized === 'less' && answerLabel === 'less')
+      ) {
+        return answer;
+      }
+    }
+    return null;
+  }
+
+  private normalizeLabel(label: string | undefined): string {
+    return String(label || '')
+      .toLowerCase()
+      .replace(/[\[\]()]/g, ' ')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private isReviewLinkField(id: string, label: string): boolean {
+    const hay = `${id} ${label}`.toLowerCase().replace(/[_-]+/g, ' ');
+    return /review\s*link/.test(hay);
+  }
+
+  private resolveFieldLinkUrl(
+    id: string,
+    label: string,
+    type: string,
+    value: string,
+  ): string | null {
+    const trimmed = String(value || '').trim();
+    if (!trimmed || trimmed === '—') {
+      return null;
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+      return trimmed;
+    }
+    const kind = String(type || '').toLowerCase();
+    if (
+      (this.isReviewLinkField(id, label) || kind === 'url' || kind === 'link') &&
+      /^[\w.-]+\.[a-z]{2,}([/?#].*)?$/i.test(trimmed)
+    ) {
+      return `https://${trimmed}`;
+    }
+    return null;
+  }
+
+  private resolveFormImageUrl(
+    type: string,
+    id: string,
+    label: string,
+    value: string,
+  ): string | null {
+    const trimmed = String(value || '').trim();
+    if (!trimmed || trimmed === '—') {
+      return null;
+    }
+    // Review link is always a URL — never render it as an image preview.
+    if (this.isReviewLinkField(id, label)) {
+      return null;
+    }
+    const kind = String(type || '').toLowerCase();
+    const looksLikeImage =
+      kind.includes('image') ||
+      kind === 'file' ||
+      kind === 'image_upload' ||
+      /image_upload|photo|screenshot|image/i.test(id) ||
+      /\.(png|jpe?g|gif|webp|bmp|svg)(\?\S*)?$/i.test(trimmed);
+    if (!looksLikeImage) {
+      return null;
+    }
+    if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:')) {
+      return trimmed;
+    }
+    const apiBase = environment.apiBaseUrl.endsWith('/')
+      ? environment.apiBaseUrl
+      : `${environment.apiBaseUrl}/`;
+    const imageBase = environment.imageBaseUrl.endsWith('/')
+      ? environment.imageBaseUrl
+      : `${environment.imageBaseUrl}/`;
+    const normalized = trimmed.replace(/\\/g, '/').replace(/^\/+/, '');
+    const uploadsMatch = normalized.match(/(?:^|\/)(uploads\/.+)$/i);
+    if (uploadsMatch?.[1]) {
+      return `${apiBase}${uploadsMatch[1]}`;
+    }
+    if (normalized.includes('/')) {
+      return `${imageBase}${normalized.replace(/^uploads\//i, '')}`;
+    }
+    return `${imageBase}${IMAGE_FOLDERS.FORM_IMAGES}/${normalized}`;
   }
 
   historyFor(row: SubmissionRow): HistoryEvent[] {
@@ -346,7 +553,11 @@ export class CompanySubmissions implements OnInit, OnDestroy {
         this.reviewRemark = '';
         this.clearReviewImage();
         this.reviewSubmitting = false;
-        this.load(this.page, row.id);
+        if (this.detailId) {
+          this.loadDetail(String(row.id));
+        } else {
+          this.load(this.page, row.id);
+        }
       },
       error: (error: { error?: { message?: string }; message?: string }) => {
         this.reviewSubmitting = false;
@@ -407,6 +618,53 @@ export class CompanySubmissions implements OnInit, OnDestroy {
     }).format(date);
   }
 
+  private loadDetail(id: string): void {
+    if (!this.token) {
+      this.loading = false;
+      this.loadError = 'Please log in to view submissions.';
+      this.selected = null;
+      this.cdr.detectChanges();
+      return;
+    }
+
+    // Keep current detail visible while refreshing after accept/reject.
+    if (!this.selected || String(this.selected.id) !== String(id)) {
+      this.loading = true;
+    }
+    this.loadError = '';
+    this.api.getCompanySubmissions(this.token, 1, 1, { id }).subscribe({
+      next: (res: any) => {
+        const payload = res?.data ?? {};
+        const items = Array.isArray(payload.data) ? payload.data : [];
+        const match = items
+          .map((row: any) => this.normalizeRow(row))
+          .find((row: SubmissionRow) => String(row.id) === String(id));
+        if (!match) {
+          this.selected = null;
+          this.loadError = 'Submission not found.';
+          this.loading = false;
+          this.cdr.detectChanges();
+          if (!this.syncingRoute) {
+            this.router.navigate(['/', ROUTES.SUBMISSIONS]);
+          }
+          return;
+        }
+        this.selected = match;
+        this.loading = false;
+        this.cdr.detectChanges();
+      },
+      error: (error: { error?: { message?: string }; message?: string }) => {
+        this.selected = null;
+        this.loading = false;
+        this.loadError =
+          error?.error?.message ||
+          error?.message ||
+          'Failed to load submission.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
   private load(page: number, keepId: string | number | null = this.selected?.id ?? null): void {
     if (!this.token) {
       this.loading = false;
@@ -443,9 +701,15 @@ export class CompanySubmissions implements OnInit, OnDestroy {
           this.perPage = Number(pagination.per_page ?? this.perPage);
           this.total = Number(pagination.total ?? items.length);
           this.lastPage = Math.max(1, Number(pagination.total_pages ?? 1));
-          if (keepId != null) {
+          if (this.detailId) {
             this.selected =
-              this.rows.find((row) => String(row.id) === String(keepId)) ?? this.selected;
+              this.rows.find((row) => String(row.id) === String(this.detailId)) ??
+              this.selected;
+          } else if (keepId != null) {
+            this.selected =
+              this.rows.find((row) => String(row.id) === String(keepId)) ?? null;
+          } else {
+            this.selected = null;
           }
           this.loading = false;
           this.cdr.detectChanges();

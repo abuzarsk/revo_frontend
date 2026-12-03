@@ -202,14 +202,62 @@
                 [title]="getSubmissionColumnValue(s, col)"
                 class="submission-cell submission-cell--form"
               >
-                {{ getSubmissionColumnValue(s, col) }}
+                <a
+                  *ngIf="getSubmissionColumnImageUrl(s, col) as imageUrl; else formTextValue"
+                  class="submission-cell__image-link"
+                  [href]="imageUrl"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <img
+                    class="submission-cell__image"
+                    [src]="imageUrl"
+                    [alt]="col.label"
+                  />
+                </a>
+                <ng-template #formTextValue>
+                  <a
+                    *ngIf="getSubmissionColumnLinkUrl(s, col) as linkUrl; else formPlainValue"
+                    class="submission-cell__text-link"
+                    [href]="linkUrl"
+                    target="_blank"
+                    rel="noopener"
+                  >{{ getSubmissionColumnValue(s, col) }}</a>
+                  <ng-template #formPlainValue>
+                    {{ getSubmissionColumnValue(s, col) }}
+                  </ng-template>
+                </ng-template>
               </td>
               <td
                 *ngFor="let col of refundFieldColumns"
                 [title]="getSubmissionColumnValue(s, col)"
                 class="submission-cell submission-cell--refund"
               >
-                {{ getSubmissionColumnValue(s, col) }}
+                <a
+                  *ngIf="getSubmissionColumnImageUrl(s, col) as imageUrl; else refundTextValue"
+                  class="submission-cell__image-link"
+                  [href]="imageUrl"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <img
+                    class="submission-cell__image"
+                    [src]="imageUrl"
+                    [alt]="col.label"
+                  />
+                </a>
+                <ng-template #refundTextValue>
+                  <a
+                    *ngIf="getSubmissionColumnLinkUrl(s, col) as linkUrl; else refundPlainValue"
+                    class="submission-cell__text-link"
+                    [href]="linkUrl"
+                    target="_blank"
+                    rel="noopener"
+                  >{{ getSubmissionColumnValue(s, col) }}</a>
+                  <ng-template #refundPlainValue>
+                    {{ getSubmissionColumnValue(s, col) }}
+                  </ng-template>
+                </ng-template>
               </td>
               <td *ngIf="showRefundReviewColumn" class="cell-actions col-meta">
                 <div class="refund-decision" *ngIf="isRefundAccepted(s)">
