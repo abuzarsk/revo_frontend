@@ -1,0 +1,114 @@
+<div class="mp-page msg-page">
+  <header class="mp-intro">
+    <div>
+      <p class="mp-crumbs">
+        <span>Workspace</span>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <span class="is-current">Messages</span>
+      </p>
+      <h1 class="mp-title">Messages</h1>
+      <p class="mp-lede">Messages in your workspace</p>
+    </div>
+    <span class="mp-operational"><span aria-hidden="true"></span>All systems operational</span>
+  </header>
+
+  <section class="mp-panel mp-messages">
+    <aside class="mp-messages__side" [class.is-collapsed]="!!activeThreadId">
+      <div class="msg-search">
+        <label class="mp-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input [(ngModel)]="query" type="search" placeholder="Search conversations" aria-label="Search conversations" />
+        </label>
+      </div>
+      @if (threadsLoading && !threads.length) {
+        <div class="msg-empty">
+          <strong>Loading conversations…</strong>
+        </div>
+      } @else if (threadsError && !threads.length) {
+        <div class="msg-empty">
+          <strong>{{ threadsError }}</strong>
+        </div>
+      } @else if (!visibleThreads.length) {
+        <div class="msg-empty">
+          <span class="msg-empty__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+          </span>
+          <strong>No conversations</strong>
+          <p>{{ query.trim() ? 'No one matches that search.' : (isMember ? 'Companies and mediators you are connected with will appear here.' : 'Messages from members will appear here.') }}</p>
+        </div>
+      } @else {
+        <div class="mp-thread-list">
+          @for (thread of visibleThreads; track thread.id) {
+            <button type="button" class="mp-thread" [class.is-active]="thread.id === activeThreadId" (click)="openThread(thread.id)">
+              <span class="mp-avatar-pill">{{ thread.avatar }}</span>
+              <span class="mp-row__copy">
+                <p class="mp-row__title">
+                  <span class="msg-name">{{ thread.name }}</span>
+                  <span class="msg-time">{{ threadAgo(thread) }}</span>
+                </p>
+                <p class="msg-preview">
+                  @if (lastMessage(thread); as last) {
+                    {{ last.from === 'me' ? 'You: ' : '' }}{{ last.text }}
+                  } @else {
+                    No messages yet
+                  }
+                </p>
+              </span>
+              @if (thread.unread) {
+                <span class="mp-unread-count">{{ thread.unread }}</span>
+              }
+            </button>
+          }
+        </div>
+      }
+    </aside>
+
+    <div class="mp-messages__main" [class.is-idle]="!activeThreadId">
+      @if (activeThread; as thread) {
+        <header class="mp-messages__head">
+          <button type="button" class="msg-back" aria-label="Back to conversations" (click)="activeThreadId = null">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          </button>
+          <span class="mp-avatar-pill mp-avatar-pill--sm">{{ thread.avatar }}</span>
+          <div>
+            <p class="msg-name">{{ thread.name }}</p>
+            <p class="msg-sub">{{ thread.subtitle }}</p>
+          </div>
+        </header>
+        <div class="mp-chat" #chat>
+          @for (message of thread.messages; track message.id) {
+            <div class="mp-bubble" [class.mp-bubble--me]="message.from === 'me'">
+              <p>{{ message.text }}</p>
+              <span class="mp-bubble__time">{{ ago(message.at) }}</span>
+            </div>
+          }
+        </div>
+        @if (sendError) {
+          <p class="mp-hint">{{ sendError }}</p>
+        }
+        <form class="mp-compose" (ngSubmit)="send()">
+          <textarea
+            [(ngModel)]="draft"
+            name="draft"
+            rows="1"
+            maxlength="1000"
+            placeholder="Write a message… (Enter to send)"
+            aria-label="Message"
+            (keydown)="onDraftKeydown($event)"
+          ></textarea>
+          <button type="submit" class="mp-btn mp-btn--brand msg-send" [disabled]="sending || !draft.trim()" aria-label="Send message">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
+          </button>
+        </form>
+      } @else {
+        <div class="msg-empty msg-empty--fill">
+          <span class="msg-empty__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+          </span>
+          <strong>Select a conversation</strong>
+          <p>{{ isMember ? 'Choose a company or mediator to send a message.' : 'Choose a member to reply.' }}</p>
+        </div>
+      }
+    </div>
+  </section>
+</div>

@@ -102,16 +102,10 @@
           Back to Products
         </button>
         <div class="header-titles">
-          <p class="section-overline">
-            {{ isRefundSubmission ? 'Refund form' : 'Product form' }}
-          </p>
+          <p class="section-overline">Product form</p>
           <h1 class="section-title">{{ pageTitle }}</h1>
           <p class="section-subtitle" *ngIf="!loading">
-            {{
-              isRefundSubmission
-                ? 'Review refund requests submitted for this product.'
-                : 'Review all submissions received for this product.'
-            }}
+            Review all submissions received for this product.
           </p>
         </div>
       </div>
@@ -152,8 +146,8 @@
               <th class="col-meta">#</th>
               <th class="col-meta">Submitter</th>
               <th class="col-meta">Submitted</th>
-              <th class="col-meta" *ngIf="!isRefundSubmission">Refund</th>
-              <th class="col-meta" *ngIf="!isRefundSubmission">Refund status</th>
+              <th class="col-meta">Refund</th>
+              <th class="col-meta">Refund status</th>
               <th class="col-meta">Less</th>
               <th
                 *ngFor="let col of formFieldColumns"
@@ -180,7 +174,7 @@
               <td class="col-meta">
                 {{ (s.created_on || s.updated_at || s.submitted_at) | date: 'medium' }}
               </td>
-              <td class="col-meta" *ngIf="!isRefundSubmission">
+              <td class="col-meta">
                 <span
                   class="submission-refund-pill"
                   [class.submission-refund-pill--zero]="getRefundSubmissionCount(s) === 0"
@@ -188,7 +182,7 @@
                   {{ getRefundSubmissionCount(s) }}
                 </span>
               </td>
-              <td class="col-meta" *ngIf="!isRefundSubmission">
+              <td class="col-meta">
                 <span
                   class="refund-status-pill"
                   [attr.data-status]="getRefundStatusKey(s)"
@@ -371,7 +365,7 @@
                   {{ isRefundRejected(s) ? 'Apply for Refund' : 'Refund' }}
                 </button>
 
-                <span *ngIf="!canRequestRefund(s) && !canViewRefund(s) && !isRefundPending(s) && !isRefundAccepted(s) && !isRefundRejected(s)">—</span>
+                <span *ngIf="!canRequestRefund(s) && !isRefundPending(s) && !isRefundAccepted(s) && !isRefundRejected(s)">—</span>
               </td>
             </tr>
           </tbody>
@@ -386,11 +380,7 @@
         <div class="empty-state">
           <p class="empty-state__title">No submissions yet</p>
           <p class="empty-state__text">
-            {{
-              isRefundSubmission
-                ? 'No refund submissions have been recorded for this product.'
-                : 'No form submissions have been recorded for this product yet.'
-            }}
+            No form submissions have been recorded for this product yet.
           </p>
           <button
             type="button"

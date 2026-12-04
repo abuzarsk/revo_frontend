@@ -108,10 +108,10 @@
 
       <div class="content-header__actions">
         @if (companyAccess !== 'pending') {
-          <button type="button" class="icon-btn" aria-label="Notifications">
+          <a routerLink="/notifications" class="icon-btn" aria-label="Notifications">
             <i class="fa fa-bell-o" aria-hidden="true"></i>
             <span class="icon-btn__dot" aria-hidden="true"></span>
-          </button>
+          </a>
 
           <div class="workspace-menu">
             <button

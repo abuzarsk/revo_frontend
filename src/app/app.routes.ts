@@ -34,6 +34,9 @@ import { UserDetail } from './dashboard/pages/user-detail/user-detail';
 import { BuilderPageComponent } from './forms/builder-page.component';
 import { PreviewPageComponent } from './forms/preview-page.component';
 import { FormLoadingPageComponent } from './dashboard/pages/form-loading/form-loading';
+import { Notifications } from './dashboard/pages/notifications/notifications';
+import { Messages } from './dashboard/pages/messages/messages';
+import { MySubmissions } from './dashboard/pages/my-submissions/my-submissions';
 
 export const routes: Routes = [
   { path: 'home', component: HomeComponent, canActivate: [guestGuard] },
@@ -67,6 +70,9 @@ export const routes: Routes = [
       { path: 'usercompanies', component: Usercompanies },
       { path: 'bank-upi', component: BankUpi },
       { path: 'order-history', component: OrderHistory },
+      { path: 'my-submissions', component: MySubmissions },
+      { path: 'notifications', component: Notifications },
+      { path: 'messages', component: Messages },
       { path: 'submissions', component: CompanySubmissions },
       { path: 'submissions/:id', component: CompanySubmissions },
       { path: 'refunds', component: CompanyRefunds },
@@ -82,10 +88,4 @@ export const routes: Routes = [
   { path: 'form/:id', component: FormLoadingPageComponent},
   { path: 'refundform/:id', component: FormLoadingPageComponent },
   { path: 'submission/:id', component: Submission },
-  { path: 'refund/submission/:id', component: Submission },
-
-  // { path: 'builder/:id/refund', component: BuilderPageComponent },
-  // { path: 'preview/:id/refund', component: PreviewPageComponent },
-  // { path: 'form/:id/refund', component: FormLoadingPageComponent },
-  // { path: 'submission/:id/refund', component: Submission },
 ];

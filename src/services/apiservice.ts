@@ -582,6 +582,63 @@ export class Apiservice {
     return this.http.post(environment.apiBaseUrl+environment.apis.products+"/promotedemote",data,{headers:{'Authorization':'Bearer '+token}});
   }
 
+  savePromoteGoogleSheet(token: any, data: { product_id: number | string; googlesheet_url: string }) {
+    return this.http.post(
+      environment.apiBaseUrl + environment.apis.products + '/promote/sheet',
+      data,
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getMessages(token: string) {
+    return this.http.get(environment.apiBaseUrl + 'messages', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  getMessageThread(
+    token: string,
+    thread: { user_id: number; party_type: string; party_id: number },
+    asMember: boolean,
+  ) {
+    const params = new URLSearchParams();
+    if (asMember) {
+      params.set('party_type', thread.party_type);
+      params.set('party_id', String(thread.party_id));
+    } else {
+      params.set('user_id', String(thread.user_id));
+    }
+    return this.http.get(environment.apiBaseUrl + 'messages/thread?' + params.toString(), {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  sendMessage(token: string, body: Record<string, unknown>) {
+    return this.http.post(environment.apiBaseUrl + 'messages', body, {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  getNotifications(token: string) {
+    return this.http.get(environment.apiBaseUrl + 'notifications', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
+  markNotificationRead(token: string, id?: string) {
+    return this.http.post(
+      environment.apiBaseUrl + 'notifications/read',
+      id ? { id: Number(id) } : { all: true },
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  clearNotifications(token: string) {
+    return this.http.post(environment.apiBaseUrl + 'notifications/clear', {}, {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+  }
+
   getAdminAnalytics(token: any, period: string = '90') {
     const params = new URLSearchParams();
     params.set('period', period || '90');
@@ -595,7 +652,7 @@ export class Apiservice {
     token: string,
     page: number = 1,
     perPage: number = 10,
-    filters?: { product_id?: string; status?: string; q?: string },
+    filters?: { product_id?: string; status?: string; q?: string; id?: string | number },
   ) {
     const params = new URLSearchParams();
     params.set('page', String(page));
@@ -608,6 +665,9 @@ export class Apiservice {
     }
     if (filters?.q) {
       params.set('q', filters.q);
+    }
+    if (filters?.id != null && String(filters.id).trim() !== '') {
+      params.set('id', String(filters.id));
     }
     return this.http.get(
       environment.apiBaseUrl + environment.apis.mediator + '/submissions?' + params.toString(),

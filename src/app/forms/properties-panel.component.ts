@@ -250,7 +250,7 @@ import { combineLatest, map, Observable } from 'rxjs';
         flex-direction: column;
         background: transparent;
         color: oklch(0.25 0.035 260);
-        font-family: Inter, system-ui, sans-serif;
+        font-family: var(--font-sans);
       }
       .panel-header {
         margin-bottom: 1rem;

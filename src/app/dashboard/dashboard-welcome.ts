@@ -461,21 +461,21 @@ export class DashboardWelcome implements OnInit, OnDestroy {
           value: String(this.statusCount('form_submissions')),
           detail: `${this.statusCount('refund_submissions')} refund forms`,
           icon: 'fa-clipboard',
-          route: '/order-history',
+          route: '/my-submissions',
         },
         {
           label: 'Needs attention',
           value: String(needs),
           detail: 'Pending or rejected refunds',
           icon: 'fa-check',
-          route: '/order-history',
+          route: '/my-submissions',
         },
         {
           label: 'Refunds paid',
           value: String(this.statusCount('accepted_refunds')),
           detail: 'Accepted refund submissions',
           icon: 'fa-credit-card',
-          route: '/order-history',
+          route: '/my-submissions',
         },
       ];
     }
@@ -533,7 +533,7 @@ export class DashboardWelcome implements OnInit, OnDestroy {
         value: String(this.statusCount('pending_refunds')),
         detail: 'Refunds waiting for a decision',
         icon: 'fa-clipboard',
-        route: '/refunds',
+        route: '/submissions',
       },
       {
         label: 'Approval rate',
@@ -547,7 +547,7 @@ export class DashboardWelcome implements OnInit, OnDestroy {
         value: String(this.statusCount('refund_submissions')),
         detail: `${paid} marked paid`,
         icon: 'fa-undo',
-        route: '/refunds',
+        route: '/submissions',
       },
     ];
   }

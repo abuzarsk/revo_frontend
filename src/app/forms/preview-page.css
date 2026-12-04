@@ -6,7 +6,7 @@
 
 .dashboard-section,
 .dashboard-section *:not(.fa) {
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
 }
 
 .dashboard-section {

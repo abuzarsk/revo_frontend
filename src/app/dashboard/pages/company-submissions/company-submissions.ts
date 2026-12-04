@@ -118,10 +118,23 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   ];
 
   private token = '';
+  private role: number | null = null;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private started = false;
   private routeSub: Subscription | null = null;
   private syncingRoute = false;
+
+  get isMediator(): boolean {
+    return this.role === ENTITY_TYPE_IDS.MEDIATOR;
+  }
+
+  get workspaceLede(): string {
+    return this.isMediator ? 'Submissions in Partner Hub' : 'Submissions in Brand Center';
+  }
+
+  get reviewerLabel(): string {
+    return this.isMediator ? 'Mediator' : 'Company';
+  }
 
   constructor(
     private api: Apiservice,
@@ -151,7 +164,8 @@ export class CompanySubmissions implements OnInit, OnDestroy {
         tokenObj?.user?.default_role ??
         NaN,
     );
-    if (role !== ENTITY_TYPE_IDS.COMPANY) {
+    this.role = Number.isFinite(role) ? role : null;
+    if (role !== ENTITY_TYPE_IDS.COMPANY && role !== ENTITY_TYPE_IDS.MEDIATOR) {
       this.router.navigate(['/']);
       return;
     }
@@ -205,8 +219,17 @@ export class CompanySubmissions implements OnInit, OnDestroy {
     if (row.status !== 'under_review') {
       return false;
     }
-    // Company can accept/reject only refunds on submissions they promoted.
-    return row.promoter_type.trim().toLowerCase() === 'company';
+    const type = row.promoter_type.trim().toLowerCase();
+    if (this.isMediator) {
+      // Mediator reviews mediator-promoted refunds only.
+      return type === 'mediator' || type === '';
+    }
+    // Company reviews company-promoted refunds only (not mediator-promoted).
+    if (type === 'mediator') {
+      return false;
+    }
+    // "Company", empty (legacy rows), or Direct channel → company-owned promote.
+    return type === 'company' || type === '' || row.submission_channel.trim().toLowerCase() === 'direct';
   }
 
   isViewOnly(row: SubmissionRow): boolean {
@@ -454,21 +477,21 @@ export class CompanySubmissions implements OnInit, OnDestroy {
       events.push({
         status: 'paid',
         at: row.updated_on || row.created_on,
-        note: 'Under review → Refund paid by Company',
+        note: `Under review → Refund paid by ${this.reviewerLabel}`,
         remark: row.refund_accept_reject_remark || undefined,
       });
     } else if (row.status === 'rejected') {
       events.push({
         status: 'rejected',
         at: row.updated_on || row.created_on,
-        note: 'Under review → Rejected by Company',
+        note: `Under review → Rejected by ${this.reviewerLabel}`,
         remark: row.refund_accept_reject_remark || undefined,
       });
     } else if (row.status === 'under_review') {
       events.push({
         status: 'under_review',
         at: row.updated_on || row.created_on,
-        note: 'Submitted → Under review by Company',
+        note: `Submitted → Under review by ${this.reviewerLabel}`,
       });
     }
     events.push({
@@ -551,10 +574,14 @@ export class CompanySubmissions implements OnInit, OnDestroy {
     }
 
     this.reviewSubmitting = true;
+    const accept = this.isMediator
+      ? this.api.acceptRefundSubmissionMediator.bind(this.api)
+      : this.api.acceptRefundSubmission.bind(this.api);
+    const reject = this.isMediator
+      ? this.api.rejectRefundSubmissionMediator.bind(this.api)
+      : this.api.rejectRefundSubmission.bind(this.api);
     const request =
-      this.pendingAction === 'accept'
-        ? this.api.acceptRefundSubmission(this.token, payload)
-        : this.api.rejectRefundSubmission(this.token, payload);
+      this.pendingAction === 'accept' ? accept(this.token, payload) : reject(this.token, payload);
 
     request.subscribe({
       next: () => {
@@ -641,7 +668,7 @@ export class CompanySubmissions implements OnInit, OnDestroy {
       this.isLoading.set(true);
     }
     this.loadError.set('');
-    this.api.getCompanySubmissions(this.token, 1, 1, { id }).subscribe({
+    this.fetchSubmissions(1, 1, { id }).subscribe({
       next: (res: any) => {
         try {
           const payload = res?.data ?? {};
@@ -684,58 +711,67 @@ export class CompanySubmissions implements OnInit, OnDestroy {
 
     this.isLoading.set(true);
     this.loadError.set('');
-    this.api
-      .getCompanySubmissions(this.token, page, this.perPage, {
-        product_id: this.productFilter,
-        status: this.statusFilter,
-        q: this.query.trim(),
-      })
-      .subscribe({
-        next: (res: any) => {
-          try {
-            const payload = res?.data ?? {};
-            const items = Array.isArray(payload.data) ? payload.data : [];
-            this.rows.set(items.map((row: any) => this.normalizeRow(row)));
-            this.products.set(Array.isArray(payload.products) ? payload.products : []);
-            const counts = payload.counts ?? {};
-            this.counts.set({
-              submitted: Number(counts.submitted ?? 0),
-              under_review: Number(counts.under_review ?? 0),
-              approved: Number(counts.approved ?? 0),
-              rejected: Number(counts.rejected ?? 0),
-              paid: Number(counts.paid ?? 0),
-            });
-            const pagination = payload.pagination ?? {};
-            this.page = Number(pagination.page ?? page);
-            this.perPage = Number(pagination.per_page ?? this.perPage);
-            this.total = Number(pagination.total ?? items.length);
-            this.lastPage = Math.max(1, Number(pagination.total_pages ?? 1));
-            if (this.routeId()) {
-              this.selectedRow.set(
-                this.rows().find((row) => String(row.id) === String(this.routeId())) ??
-                  this.selectedRow(),
-              );
-            } else if (keepId != null) {
-              this.selectedRow.set(
-                this.rows().find((row) => String(row.id) === String(keepId)) ?? null,
-              );
-            } else {
-              this.selectedRow.set(null);
-            }
-            this.loadError.set('');
-          } catch (err) {
-            this.rows.set([]);
-            this.loadError.set(err instanceof Error ? err.message : 'Failed to parse submissions.');
-          } finally {
-            this.isLoading.set(false);
+    this.fetchSubmissions(page, this.perPage, {
+      product_id: this.productFilter,
+      status: this.statusFilter,
+      q: this.query.trim(),
+    }).subscribe({
+      next: (res: any) => {
+        try {
+          const payload = res?.data ?? {};
+          const items = Array.isArray(payload.data) ? payload.data : [];
+          this.rows.set(items.map((row: any) => this.normalizeRow(row)));
+          this.products.set(Array.isArray(payload.products) ? payload.products : []);
+          const counts = payload.counts ?? {};
+          this.counts.set({
+            submitted: Number(counts.submitted ?? 0),
+            under_review: Number(counts.under_review ?? 0),
+            approved: Number(counts.approved ?? 0),
+            rejected: Number(counts.rejected ?? 0),
+            paid: Number(counts.paid ?? 0),
+          });
+          const pagination = payload.pagination ?? {};
+          this.page = Number(pagination.page ?? page);
+          this.perPage = Number(pagination.per_page ?? this.perPage);
+          this.total = Number(pagination.total ?? items.length);
+          this.lastPage = Math.max(1, Number(pagination.total_pages ?? 1));
+          if (this.routeId()) {
+            this.selectedRow.set(
+              this.rows().find((row) => String(row.id) === String(this.routeId())) ??
+                this.selectedRow(),
+            );
+          } else if (keepId != null) {
+            this.selectedRow.set(
+              this.rows().find((row) => String(row.id) === String(keepId)) ?? null,
+            );
+          } else {
+            this.selectedRow.set(null);
           }
-        },
-        error: (error: { error?: { message?: string }; message?: string }) => {
+          this.loadError.set('');
+        } catch (err) {
           this.rows.set([]);
+          this.loadError.set(err instanceof Error ? err.message : 'Failed to parse submissions.');
+        } finally {
           this.isLoading.set(false);
-          this.loadError.set(error?.error?.message || error?.message || 'Failed to load submissions.');
-        },
-      });
+        }
+      },
+      error: (error: { error?: { message?: string }; message?: string }) => {
+        this.rows.set([]);
+        this.isLoading.set(false);
+        this.loadError.set(error?.error?.message || error?.message || 'Failed to load submissions.');
+      },
+    });
+  }
+
+  private fetchSubmissions(
+    page: number,
+    perPage: number,
+    filters?: { product_id?: string; status?: string; q?: string; id?: string | number },
+  ) {
+    if (this.isMediator) {
+      return this.api.getMediatorSubmissions(this.token, page, perPage, filters);
+    }
+    return this.api.getCompanySubmissions(this.token, page, perPage, filters);
   }
 
   private clearReviewImage(): void {

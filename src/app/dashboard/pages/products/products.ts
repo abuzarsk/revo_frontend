@@ -688,13 +688,6 @@ export class Products {
     return value === true || value === 1 || value === '1';
   }
 
-  viewSubmissions(p: any): void {
-    console.log(p);
-    //const encodedId = btoa(String(p.id));
-    this.router.navigate(['/submission', p.promote_id]);
-  }
-
-
   getMediatorProducts(page: number = this.mediatorCurrentPage): void {
     if (!this.token) {
       return;
@@ -805,6 +798,19 @@ export class Products {
     );
   }
 
+  productSheetUrl(product: any): string {
+    return String(
+      product?.mediator_googlesheet_url ??
+        product?.promote_googlesheet_url ??
+        product?.googlesheet_url ??
+        '',
+    ).trim();
+  }
+
+  hasProductSheet(product: any): boolean {
+    return this.productSheetUrl(product) !== '';
+  }
+
   
   getUserProducts(page: number = this.userCurrentPage): void {
     if (!this.token) {
@@ -843,9 +849,4 @@ export class Products {
     this.router.navigate(['/builder', p.refund_form_id]);
   }
 
-  viewRefundSubmissions(p: any): void {
-    console.log(p);
-    this.router.navigate(['/refund/submission', p.promote_id]);
-  }
-  
 }

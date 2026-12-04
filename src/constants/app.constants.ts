@@ -40,6 +40,7 @@ export const ROUTES = {
   ACCESS_MANAGEMENT: 'access-management',
   BANK_UPI: 'bank-upi',
   ORDER_HISTORY: 'order-history',
+  MY_SUBMISSIONS: 'my-submissions',
   SUBMISSIONS: 'submissions',
   REFUNDS: 'refunds',
   CAMPAIGNS: 'campaigns',
@@ -47,6 +48,8 @@ export const ROUTES = {
   PARTNER_ANALYTICS: 'partner-analytics',
   COMPANY_PROFILE: 'company-profile',
   CONNECTED_USERS: 'connected-users',
+  NOTIFICATIONS: 'notifications',
+  MESSAGES: 'messages',
 } as const;
 
 /**
@@ -75,11 +78,14 @@ export const MENU_KEYS = {
   COMPANY_PRODUCTS: 'company_products',
   BANK_UPI: 'bank_upi',
   ORDER_HISTORY: 'order_history',
+  MY_SUBMISSIONS: 'my_submissions',
   REFUNDS: 'refunds',
   CAMPAIGNS: 'campaigns',
   ANALYTICS: 'analytics',
   CONNECTED_USERS: 'connected-users',
   COMPANY_PROFILE: 'company-profile',
+  NOTIFICATIONS: 'notifications',
+  MESSAGES: 'messages',
 } as const;
 
 /**
@@ -425,6 +431,18 @@ export const COMPANY_SIDEBAR_MENU = [
     route: ROUTES.COMPANY_PROFILE,
     icon: 'business',
   },
+  {
+    key: MENU_KEYS.MESSAGES,
+    label: 'Messages',
+    route: ROUTES.MESSAGES,
+    icon: 'messages',
+  },
+  {
+    key: MENU_KEYS.NOTIFICATIONS,
+    label: 'Notifications',
+    route: ROUTES.NOTIFICATIONS,
+    icon: 'notifications',
+  },
 ];
 
 
@@ -449,6 +467,12 @@ export const MEDIATOR_SIDEBAR_MENU = [
     icon: 'product',
   },
   {
+    key: MENU_KEYS.SUBMISSIONS,
+    label: 'Submissions',
+    route: ROUTES.SUBMISSIONS,
+    icon: 'submissions',
+  },
+  {
     key: MENU_KEYS.CONNECTED_USERS,
     label: 'Connected Users',
     route: ROUTES.CONNECTED_USERS,
@@ -459,6 +483,18 @@ export const MEDIATOR_SIDEBAR_MENU = [
     label: 'Analytics',
     route: ROUTES.PARTNER_ANALYTICS,
     icon: 'analytics',
+  },
+  {
+    key: MENU_KEYS.MESSAGES,
+    label: 'Messages',
+    route: ROUTES.MESSAGES,
+    icon: 'messages',
+  },
+  {
+    key: MENU_KEYS.NOTIFICATIONS,
+    label: 'Notifications',
+    route: ROUTES.NOTIFICATIONS,
+    icon: 'notifications',
   },
 ];
 
@@ -482,16 +518,34 @@ export const USER_SIDEBAR_MENU = [
     icon: 'product',
   },
   {
-    key: MENU_KEYS.BANK_UPI,
-    label: 'Bank & UPI',
-    route: ROUTES.BANK_UPI,
-    icon: 'bank',
+    key: MENU_KEYS.MY_SUBMISSIONS,
+    label: 'My Submissions',
+    route: ROUTES.MY_SUBMISSIONS,
+    icon: 'submissions',
   },
   {
     key: MENU_KEYS.ORDER_HISTORY,
     label: 'Order history',
     route: ROUTES.ORDER_HISTORY,
     icon: 'orders',
+  },
+  {
+    key: MENU_KEYS.BANK_UPI,
+    label: 'Bank & UPI',
+    route: ROUTES.BANK_UPI,
+    icon: 'bank',
+  },
+  {
+    key: MENU_KEYS.MESSAGES,
+    label: 'Messages',
+    route: ROUTES.MESSAGES,
+    icon: 'messages',
+  },
+  {
+    key: MENU_KEYS.NOTIFICATIONS,
+    label: 'Notifications',
+    route: ROUTES.NOTIFICATIONS,
+    icon: 'notifications',
   },
 ];
 /**

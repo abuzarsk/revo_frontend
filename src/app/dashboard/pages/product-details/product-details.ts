@@ -44,6 +44,10 @@ export class ProductDetails implements OnInit, OnDestroy {
   productId = '';
   promoteOverlayOpen = false;
   promoteOverlaySubmitting = false;
+  sheetOverlayOpen = false;
+  sheetOverlaySubmitting = false;
+  sheetInput = '';
+  sheetError = '';
   //promoteId = '';
   product: any = null;
   loading = true;
@@ -661,29 +665,11 @@ export class ProductDetails implements OnInit, OnDestroy {
     return this.getRefundAcceptStatus(s) === 2;
   }
 
-  canViewRefund(s: {
-    refund_submission_count?: unknown;
-    refund_accept_status?: unknown;
-  }): boolean {
-    // Hide View when the only action is re-apply after reject (Refund button shown).
-    if (this.canRequestRefund(s) && this.isRefundRejected(s)) {
-      return false;
-    }
-    return this.refundCount(s) > 0;
-  }
-
   refundSubmission(s: { id?: string | number }): void {
     if (!s.id) {
       return;
     }
     this.router.navigate(['/refundform', s.id]);
-  }
-
-  viewRefundSubmission(s: { id?: string | number }): void {
-    if (!s.id) {
-      return;
-    }
-    this.router.navigate(['/refund/submission', s.id]);
   }
 
   private refundCount(s: { refund_submission_count?: unknown }): number {
@@ -801,10 +787,15 @@ export class ProductDetails implements OnInit, OnDestroy {
   canReviewRefund(s: {
     refund_submission_count?: unknown;
     refund_accept_status?: unknown;
+    refund_submission_id?: unknown;
     promoter_type?: unknown;
     promoted_by_type?: unknown;
+    submission_channel?: unknown;
   }): boolean {
-    if (!this.showRefundReviewColumn || this.getRefundSubmissionCount(s) !== 1) {
+    const hasRefund =
+      this.getRefundSubmissionCount(s) >= 1 ||
+      (s.refund_submission_id != null && String(s.refund_submission_id) !== '' && String(s.refund_submission_id) !== '0');
+    if (!this.showRefundReviewColumn || !hasRefund) {
       return false;
     }
     if (!this.isOwnPromotion(s)) {
@@ -818,12 +809,24 @@ export class ProductDetails implements OnInit, OnDestroy {
   isOwnPromotion(s: {
     promoter_type?: unknown;
     promoted_by_type?: unknown;
+    submission_channel?: unknown;
+    promoted_by_name?: { type?: unknown } | null;
   }): boolean {
-    const type = String(s?.promoter_type ?? s?.promoted_by_type ?? '')
+    const nestedType = s?.promoted_by_name && typeof s.promoted_by_name === 'object'
+      ? s.promoted_by_name.type
+      : '';
+    const type = String(s?.promoter_type ?? s?.promoted_by_type ?? nestedType ?? '')
+      .trim()
+      .toLowerCase();
+    const channel = String(s?.submission_channel ?? '')
       .trim()
       .toLowerCase();
     if (this.isCompany) {
-      return type === 'company';
+      if (type === 'mediator') {
+        return false;
+      }
+      // Company promote, Direct channel, or legacy rows with empty promoter type.
+      return type === 'company' || type === '' || channel === 'direct';
     }
     if (this.isMediator) {
       return type === 'mediator';
@@ -1449,11 +1452,6 @@ export class ProductDetails implements OnInit, OnDestroy {
     return `${apiBase}${relative}`;
   }
 
-  viewRefundSubmissions(): void {
-    const id = this.product?.promote_id ?? this.productId;
-    this.router.navigate(['/refund/submission', id]);
-  }
-
   openForm(): void {
     if (this.isOrderLimitReached) {
       this.showCopyToast(
@@ -1620,6 +1618,88 @@ export class ProductDetails implements OnInit, OnDestroy {
         this.product?.googlesheet_url ??
         '',
     );
+  }
+
+  get googleSheetUrl(): string {
+    return this.promoteOverlaySheet.trim();
+  }
+
+  get hasGoogleSheet(): boolean {
+    return this.googleSheetUrl !== '';
+  }
+
+  openSheetOverlay(): void {
+    this.sheetInput = this.googleSheetUrl;
+    this.sheetError = '';
+    this.sheetOverlayOpen = true;
+    this.sheetOverlaySubmitting = false;
+    this.cdr.markForCheck();
+  }
+
+  closeSheetOverlay(): void {
+    if (this.sheetOverlaySubmitting) {
+      return;
+    }
+    this.sheetOverlayOpen = false;
+    this.sheetError = '';
+    this.cdr.markForCheck();
+  }
+
+  openConnectedSheet(event?: Event): void {
+    event?.stopPropagation();
+    const url = this.googleSheetUrl;
+    if (!url || typeof window === 'undefined') {
+      return;
+    }
+    window.open(url, '_blank', 'noopener');
+  }
+
+  saveGoogleSheet(): void {
+    if (this.sheetOverlaySubmitting) {
+      return;
+    }
+    const sheet = String(this.sheetInput ?? '').trim();
+    if (sheet && !/^https?:\/\/.+/i.test(sheet)) {
+      this.sheetError = 'Enter a valid Google Sheet URL, or leave it blank.';
+      return;
+    }
+
+    const productId = this.product?.id ?? this.product?.product_id ?? this.productId;
+    if (!productId || !this.token) {
+      this.sheetError = 'Product not found.';
+      return;
+    }
+
+    this.sheetError = '';
+    this.sheetOverlaySubmitting = true;
+    this.apiService
+      .savePromoteGoogleSheet(this.token, {
+        product_id: productId,
+        googlesheet_url: sheet,
+      })
+      .subscribe({
+        next: (res: any) => {
+          const savedUrl = String(res?.data?.googlesheet_url ?? sheet).trim();
+          if (this.product) {
+            this.product.googlesheet_url = savedUrl;
+            this.product.promote_googlesheet_url = savedUrl;
+            if (this.isMediator) {
+              this.product.mediator_googlesheet_url = savedUrl;
+            }
+          }
+          this.sheetOverlaySubmitting = false;
+          this.sheetOverlayOpen = false;
+          this.loadProduct();
+          this.cdr.markForCheck();
+        },
+        error: (error: unknown) => {
+          this.sheetOverlaySubmitting = false;
+          const err = error as { error?: { message?: string }; message?: string };
+          this.sheetError =
+            err?.error?.message || err?.message || 'Failed to save Google Sheet.';
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   private submitMediatorPromotion(

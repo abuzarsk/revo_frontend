@@ -50,6 +50,21 @@
               >
                 {{ promotionUpdating ? 'Updating…' : 'Demote' }}
               </button>
+              <button
+                type="button"
+                class="button"
+                [class.button--sheet-connected]="hasGoogleSheet"
+                [class.button--secondary]="!hasGoogleSheet"
+                (click)="openSheetOverlay()"
+              >
+                <i
+                  class="fa"
+                  [class.fa-check-circle]="hasGoogleSheet"
+                  [class.fa-table]="!hasGoogleSheet"
+                  aria-hidden="true"
+                ></i>
+                {{ hasGoogleSheet ? 'Sheet Connected' : 'Add Google Sheet' }}
+              </button>
               <!--<button type="button" class="button button--secondary" (click)="viewSubmissions()">
                 Product Form submissions
               </button>-->
@@ -59,14 +74,6 @@
               <button type="button" class="button button--primary" (click)="refundForm(product)">
                 Refund Form Builder
               </button>
-              <!--<button
-                type="button"
-                class="button button--secondary"
-                *ngIf="product.refund_form_status == 1 || product.refund_submission_count > 0"
-                (click)="viewRefundSubmissions()"
-              >
-                Refund Form submissions
-              </button>-->
             </ng-container>
 
             <ng-container *ngIf="isMediator">
@@ -90,11 +97,18 @@
               </button>
               <button
                 type="button"
-                class="button button--secondary"
-                *ngIf="product.submission_count > 0 || product.promote_id"
-                (click)="viewSubmissions()"
+                class="button"
+                [class.button--sheet-connected]="hasGoogleSheet"
+                [class.button--secondary]="!hasGoogleSheet"
+                (click)="openSheetOverlay()"
               >
-                View submissions
+                <i
+                  class="fa"
+                  [class.fa-check-circle]="hasGoogleSheet"
+                  [class.fa-table]="!hasGoogleSheet"
+                  aria-hidden="true"
+                ></i>
+                {{ hasGoogleSheet ? 'Sheet Connected' : 'Add Google Sheet' }}
               </button>
             </ng-container>
 
@@ -508,7 +522,7 @@
                     {{ isRefundRejected(s) ? 'Apply for Refund' : 'Refund' }}
                   </button>
 
-                  <span *ngIf="!canRequestRefund(s) && !canViewRefund(s) && !isRefundPending(s) && !isRefundAccepted(s) && !isRefundRejected(s)">—</span>
+                  <span *ngIf="!canRequestRefund(s) && !isRefundPending(s) && !isRefundAccepted(s) && !isRefundRejected(s)">—</span>
                 </td>
               </tr>
             </tbody>
@@ -676,3 +690,72 @@
   (cancel)="closePromoteOverlay()"
   (confirm)="confirmMediatorPromote($event)"
 />
+
+@if (sheetOverlayOpen) {
+  <div class="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-overlay-title">
+    <div class="sheet-overlay__backdrop" (click)="closeSheetOverlay()"></div>
+    <div class="sheet-overlay__modal" (click)="$event.stopPropagation()">
+      <header class="sheet-overlay__header">
+        <div>
+          <p class="sheet-overlay__kicker">Google Sheet</p>
+          <h2 id="sheet-overlay-title" class="sheet-overlay__title">
+            {{ hasGoogleSheet ? 'Update connected sheet' : 'Add Google Sheet' }}
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="sheet-overlay__close"
+          aria-label="Close"
+          [disabled]="sheetOverlaySubmitting"
+          (click)="closeSheetOverlay()"
+        >
+          &times;
+        </button>
+      </header>
+
+      <div class="sheet-overlay__body">
+        <p class="sheet-overlay__lede">
+          Link a spreadsheet for submissions and refund status updates. Leave blank to disconnect.
+        </p>
+        <label class="sheet-overlay__field">
+          <span>Google Sheet URL</span>
+          <input
+            type="url"
+            [(ngModel)]="sheetInput"
+            placeholder="https://docs.google.com/spreadsheets/..."
+            [disabled]="sheetOverlaySubmitting"
+            (keyup.enter)="saveGoogleSheet()"
+          />
+        </label>
+        @if (hasGoogleSheet) {
+          <button type="button" class="sheet-overlay__open-link" (click)="openConnectedSheet($event)">
+            Open current sheet
+            <i class="fa fa-external-link" aria-hidden="true"></i>
+          </button>
+        }
+        @if (sheetError) {
+          <p class="sheet-overlay__error">{{ sheetError }}</p>
+        }
+      </div>
+
+      <footer class="sheet-overlay__footer">
+        <button
+          type="button"
+          class="button button--secondary"
+          [disabled]="sheetOverlaySubmitting"
+          (click)="closeSheetOverlay()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="button button--primary"
+          [disabled]="sheetOverlaySubmitting"
+          (click)="saveGoogleSheet()"
+        >
+          {{ sheetOverlaySubmitting ? 'Saving…' : 'Save sheet' }}
+        </button>
+      </footer>
+    </div>
+  </div>
+}

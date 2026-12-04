@@ -318,6 +318,8 @@ export class Dashboard implements OnInit, OnDestroy {
       refunds: 'fa-undo',
       campaigns: 'fa-bullhorn',
       analytics: 'fa-bar-chart',
+      notifications: 'fa-bell-o',
+      messages: 'fa-comments-o',
     };
     return map[icon] ?? 'fa-circle';
   }

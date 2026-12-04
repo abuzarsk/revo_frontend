@@ -1,7 +1,7 @@
 
 .products-page {
   padding: 0;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
 }
 
 .products-intro {
@@ -483,6 +483,8 @@
 
 .pcard__link {
   display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   margin: 0.4rem 0 0;
   color: #4f46e5;
   font-size: 0.8125rem;
@@ -492,6 +494,31 @@
 
 .pcard__link:hover {
   text-decoration: underline;
+}
+
+.pcard__link--sheet {
+  color: #047857;
+}
+
+.pcard__link--sheet:hover {
+  color: #065f46;
+}
+
+.pcard__sheet-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.4rem 0 0;
+  color: #9aa1b2;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.cell-name .pcard__link,
+.cell-name .pcard__sheet-missing {
+  display: flex;
+  width: fit-content;
+  margin-top: 0.35rem;
 }
 
 .pcard__note {

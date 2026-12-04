@@ -1,0 +1,82 @@
+<div class="mp-page nt-page">
+  <header class="mp-intro">
+    <div>
+      <p class="mp-crumbs">
+        <span>Workspace</span>
+        <i class="fa fa-angle-right" aria-hidden="true"></i>
+        <span class="is-current">Notifications</span>
+      </p>
+      <h1 class="mp-title">Notifications</h1>
+      <p class="mp-lede">Notifications in your workspace</p>
+    </div>
+    <span class="mp-operational"><span aria-hidden="true"></span>All systems operational</span>
+  </header>
+
+  <section class="mp-panel nt-panel">
+    <div class="mp-toolbar nt-toolbar">
+      <div class="mp-segment nt-filter" role="tablist" aria-label="Notification filter">
+        <button type="button" [class.is-active]="filter === 'all'" (click)="filter = 'all'">All</button>
+        <button type="button" [class.is-active]="filter === 'unread'" (click)="filter = 'unread'">
+          Unread@if (unreadCount) { ({{ unreadCount }}) }
+        </button>
+      </div>
+      <button type="button" class="mp-btn nt-action" [disabled]="!unreadCount" (click)="markAllRead()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>
+        Mark all read
+      </button>
+      <button type="button" class="mp-btn nt-action" [disabled]="!notices.length" (click)="clearNotices()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+        Clear all
+      </button>
+    </div>
+
+    @if (noticesLoading && !notices.length) {
+      <div class="nt-empty">
+        <strong>Loading notifications…</strong>
+      </div>
+    } @else if (noticesError && !notices.length) {
+      <div class="nt-empty">
+        <strong>{{ noticesError }}</strong>
+      </div>
+    } @else if (!visibleNotices.length) {
+      <div class="nt-empty">
+        <span class="nt-empty__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
+        </span>
+        <strong>{{ filter === 'unread' ? 'No unread notifications' : 'No notifications yet' }}</strong>
+        <p>Updates about submissions, refunds, messages, and connections will show up here.</p>
+      </div>
+    } @else {
+      <div class="nt-list">
+        @for (notice of visibleNotices; track notice.id) {
+          <button type="button" class="mp-notice" [class.is-unread]="!notice.read" (click)="openNotice(notice)">
+            <span class="nt-icon" aria-hidden="true">
+              @switch (notice.kind) {
+                @case ('payout') {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                }
+                @case ('submission') {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                }
+                @case ('message') {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+                }
+                @default {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+                }
+              }
+            </span>
+            <span class="mp-row__copy">
+              <p class="mp-row__title nt-title">
+                {{ notice.title }}
+                @if (!notice.read) { <span class="mp-dot" aria-label="Unread"></span> }
+              </p>
+              <p class="nt-body">{{ notice.body }}</p>
+              <p class="nt-time">{{ ago(notice.at) }}</p>
+            </span>
+          </button>
+        }
+      </div>
+    }
+  </section>
+</div>

@@ -42,7 +42,6 @@ export class Submission implements OnInit {
   submissions: any[] = [];
   formFieldColumns: SubmissionFieldColumn[] = [];
   refundFieldColumns: SubmissionFieldColumn[] = [];
-  isRefundSubmission = false;
   loading = true;
   loadError = '';
   role: number | null = null;
@@ -84,8 +83,6 @@ export class Submission implements OnInit {
 
     this.route.params.subscribe((params) => {
       this.promote_id = params['id'];
-      this.isRefundSubmission =
-        this.route.snapshot.routeConfig?.path === 'refund/submission/:id';
 
       if (!this.promote_id) {
         this.loading = false;
@@ -107,7 +104,7 @@ export class Submission implements OnInit {
   }
 
   get pageTitle(): string {
-    return this.isRefundSubmission ? 'Refund Submissions' : 'Form Submissions';
+    return 'Form Submissions';
   }
 
   get isUserRole(): boolean {
@@ -123,18 +120,15 @@ export class Submission implements OnInit {
   }
 
   get showActionsColumn(): boolean {
-    return !this.isRefundSubmission && this.isUserRole;
+    return this.isUserRole;
   }
 
   get showRefundReviewColumn(): boolean {
-    return (
-      !this.isRefundSubmission && (this.isCompany || this.isMediator)
-    );
+    return this.isCompany || this.isMediator;
   }
 
   get showExcelDownload(): boolean {
     return (
-      !this.isRefundSubmission &&
       this.role != null &&
       this.role <= ENTITY_TYPE_IDS.MEDIATOR &&
       this.productId != null
@@ -177,16 +171,6 @@ export class Submission implements OnInit {
       return true;
     }
     return this.getRefundAcceptStatus(s) === 2;
-  }
-
-  canViewRefund(s: {
-    refund_submission_count?: unknown;
-    refund_accept_status?: unknown;
-  }): boolean {
-    if (this.canRequestRefund(s) && this.isRefundRejected(s)) {
-      return false;
-    }
-    return this.refundCount(s) > 0;
   }
 
   getRefundSubmissionCount(s: { refund_submission_count?: unknown }): number {
@@ -449,10 +433,15 @@ export class Submission implements OnInit {
   canReviewRefund(s: {
     refund_submission_count?: unknown;
     refund_accept_status?: unknown;
+    refund_submission_id?: unknown;
     promoter_type?: unknown;
     promoted_by_type?: unknown;
+    submission_channel?: unknown;
   }): boolean {
-    if (!this.showRefundReviewColumn || this.getRefundSubmissionCount(s) !== 1) {
+    const hasRefund =
+      this.getRefundSubmissionCount(s) >= 1 ||
+      (s.refund_submission_id != null && String(s.refund_submission_id) !== '' && String(s.refund_submission_id) !== '0');
+    if (!this.showRefundReviewColumn || !hasRefund) {
       return false;
     }
     if (!this.isOwnPromotion(s)) {
@@ -466,12 +455,24 @@ export class Submission implements OnInit {
   isOwnPromotion(s: {
     promoter_type?: unknown;
     promoted_by_type?: unknown;
+    submission_channel?: unknown;
+    promoted_by_name?: { type?: unknown } | null;
   }): boolean {
-    const type = String(s?.promoter_type ?? s?.promoted_by_type ?? '')
+    const nestedType = s?.promoted_by_name && typeof s.promoted_by_name === 'object'
+      ? s.promoted_by_name.type
+      : '';
+    const type = String(s?.promoter_type ?? s?.promoted_by_type ?? nestedType ?? '')
+      .trim()
+      .toLowerCase();
+    const channel = String(s?.submission_channel ?? '')
       .trim()
       .toLowerCase();
     if (this.isCompany) {
-      return type === 'company';
+      if (type === 'mediator') {
+        return false;
+      }
+      // Company promote, Direct channel, or legacy rows with empty promoter type.
+      return type === 'company' || type === '' || channel === 'direct';
     }
     if (this.isMediator) {
       return type === 'mediator';
@@ -624,47 +625,26 @@ export class Submission implements OnInit {
     let api$: Observable<unknown>;
 
     if (this.role === ENTITY_TYPE_IDS.USER) {
-      api$ = this.isRefundSubmission
-        ? this.apiService.getUserFromRefundSubmission(
-            this.token,
-            this.promote_id,
-            page,
-            perPage
-          )
-        : this.apiService.getUserFromSubmission(
-            this.token,
-            this.promote_id,
-            page,
-            perPage
-          );
+      api$ = this.apiService.getUserFromSubmission(
+        this.token,
+        this.promote_id,
+        page,
+        perPage
+      );
     } else if (this.role === ENTITY_TYPE_IDS.MEDIATOR) {
-      api$ = this.isRefundSubmission
-        ? this.apiService.getCompanyAndMediatorFromRefundSubmission(
-            this.token,
-            this.promote_id,
-            page,
-            perPage
-          )
-        : this.apiService.getMediatorFromSubmission(
-            this.token,
-            this.promote_id,
-            page,
-            perPage
-          );
+      api$ = this.apiService.getMediatorFromSubmission(
+        this.token,
+        this.promote_id,
+        page,
+        perPage
+      );
     } else {
-      api$ = this.isRefundSubmission
-        ? this.apiService.getCompanyAndMediatorFromRefundSubmission(
-            this.token,
-            this.promote_id,
-            page,
-            perPage
-          )
-        : this.apiService.getFormSubmissions(
-            this.token,
-            this.promote_id,
-            page,
-            perPage
-          );
+      api$ = this.apiService.getFormSubmissions(
+        this.token,
+        this.promote_id,
+        page,
+        perPage
+      );
     }
 
     api$.subscribe({
@@ -842,10 +822,6 @@ export class Submission implements OnInit {
 
   refundSubmission(s: any): void {
     this.router.navigate(['/refundform', s.id]);
-  }
-
-  viewRefundSubmission(s: any): void {
-    this.router.navigate(['/refund/submission', s.id]);
   }
 
   downloadSubmissionExcel(): void {

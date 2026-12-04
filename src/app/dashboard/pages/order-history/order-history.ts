@@ -511,13 +511,6 @@ export class OrderHistory implements OnInit {
     return order.refundAcceptStatus === 2;
   }
 
-  canViewRefund(order: OrderHistoryRow): boolean {
-    if (this.canRequestRefund(order) && order.refundAcceptStatus === 2) {
-      return false;
-    }
-    return order.refundSubmissionCount > 0;
-  }
-
   openProductLink(link: string): void {
     if (link) {
       window.open(link, '_blank', 'noopener');
@@ -537,13 +530,6 @@ export class OrderHistory implements OnInit {
       return;
     }
     this.router.navigate(['/refundform', order.id]);
-  }
-
-  viewRefundSubmission(order: OrderHistoryRow): void {
-    if (!order.id) {
-      return;
-    }
-    this.router.navigate(['/refund/submission', order.id]);
   }
 
   exportCsv(): void {

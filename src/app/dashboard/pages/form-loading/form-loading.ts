@@ -513,14 +513,31 @@ export class FormLoadingPageComponent implements OnInit {
         const d = res.data;
         this.form_id = d.id ?? d.form_id ?? null;
         this.form_data = d;
+        if (d.promote_id != null && String(d.promote_id).trim() !== '' && String(d.promote_id) !== '0') {
+          this.promote_id = d.promote_id;
+        }
 
         if (!this.product()) {
           this.product.set(
             d.product ||
             d.product_details ||
             d.promote?.product ||
-            null
+            {
+              id: d.product_id ?? null,
+              product_id: d.product_id ?? null,
+              promote_id: d.promote_id ?? null,
+              name: d.product_name ?? null,
+              photo: d.product_image ?? null,
+              product_link: d.product_link ?? null,
+            }
           );
+        } else if (this.product()) {
+          const current = this.product();
+          this.product.set({
+            ...current,
+            product_id: current?.product_id ?? d.product_id ?? current?.id,
+            promote_id: current?.promote_id ?? d.promote_id ?? this.promote_id,
+          });
         }
 
         if (
@@ -1163,7 +1180,69 @@ export class FormLoadingPageComponent implements OnInit {
     this.fieldValues.clear();
     alert(response?.message || 'Form submitted successfully!');
     this.cd.markForCheck();
-    window.location.reload();
+    this.redirectAfterFormSubmit(response);
+  }
+
+  private redirectAfterFormSubmit(response?: any): void {
+    const productId = this.resolveProductId(response);
+    const promoteId = this.resolvePromoteId(response);
+
+    if (productId && promoteId) {
+      this.router.navigate(['/products', productId, 'promoted', promoteId]);
+      return;
+    }
+    if (productId) {
+      this.router.navigate(['/products', productId]);
+      return;
+    }
+
+    this.router.navigate([this.isRefundForm ? '/order-history' : '/products']);
+  }
+
+  private resolveProductId(response?: any): string | number | null {
+    const product = this.product();
+    const candidates = [
+      response?.data?.product_id,
+      response?.data?.product?.id,
+      response?.data?.product?.product_id,
+      product?.product_id,
+      product?.id,
+      this.form_data?.product_id,
+      this.form_data?.product?.id,
+      this.form_data?.product_details?.id,
+    ];
+    for (const value of candidates) {
+      if (value != null && String(value).trim() !== '' && String(value) !== '0') {
+        return value;
+      }
+    }
+    return null;
+  }
+
+  private resolvePromoteId(response?: any): string | number | null {
+    const product = this.product();
+    const candidates = [
+      this.promote_id,
+      response?.data?.promote_id,
+      response?.data?.product?.promote_id,
+      product?.promote_id,
+      this.form_data?.promote_id,
+      this.form_data?.promote?.id,
+    ];
+    for (const value of candidates) {
+      // Refund form route uses submission id — never treat that as promote_id.
+      if (
+        this.isRefundForm &&
+        this.submission_id != null &&
+        String(value) === String(this.submission_id)
+      ) {
+        continue;
+      }
+      if (value != null && String(value).trim() !== '' && String(value) !== '0') {
+        return value;
+      }
+    }
+    return null;
   }
 
   private handleProductFormSubmitError(error: any, isGuestSubmit: boolean): void {
@@ -1192,11 +1271,22 @@ export class FormLoadingPageComponent implements OnInit {
   }
 
   goBackToProducts(): void {
-    if (this.isLoggedIn) {
-      this.router.navigate(['/products']);
+    if (!this.isLoggedIn) {
+      this.router.navigate(['/login']);
       return;
     }
-    this.router.navigate(['/login']);
+
+    const productId = this.resolveProductId();
+    const promoteId = this.resolvePromoteId();
+    if (productId && promoteId) {
+      this.router.navigate(['/products', productId, 'promoted', promoteId]);
+      return;
+    }
+    if (productId) {
+      this.router.navigate(['/products', productId]);
+      return;
+    }
+    this.router.navigate(['/products']);
   }
 
   goHome(): void {

@@ -189,6 +189,24 @@
     >
       Open product link
     </a>
+    <a
+      *ngIf="(kind === 'company' || kind === 'mediator') && hasProductSheet(p)"
+      class="pcard__link pcard__link--sheet"
+      [href]="productSheetUrl(p)"
+      target="_blank"
+      rel="noopener"
+      (click)="$event.stopPropagation()"
+    >
+      <i class="fa fa-check-circle" aria-hidden="true"></i>
+      Sheet Connected
+    </a>
+    <span
+      *ngIf="(kind === 'company' || kind === 'mediator') && !hasProductSheet(p)"
+      class="pcard__sheet-missing"
+    >
+      <i class="fa fa-table" aria-hidden="true"></i>
+      No Google Sheet
+    </span>
     <p class="pcard__desc" *ngIf="p.description">{{ p.description }}</p>
 
     <div class="pcard__stats">
@@ -247,14 +265,6 @@
           <i class="fa fa-file-text-o" aria-hidden="true"></i>
           <span class="pcard__tip">Refund Form Builder</span>
         </button>
-        <button type="button" class="pcard__action" aria-label="Product Form submissions" (click)="viewSubmissions(p)">
-          <i class="fa fa-list-alt" aria-hidden="true"></i>
-          <span class="pcard__tip">Product Form submissions</span>
-        </button>
-        <button type="button" class="pcard__action" *ngIf="p.refund_form_status == 1 || p.refund_submission_count > 0" aria-label="Refund Form submissions" (click)="viewRefundSubmissions(p)">
-          <i class="fa fa-reply" aria-hidden="true"></i>
-          <span class="pcard__tip">Refund Form submissions</span>
-        </button>
       </ng-container>
 
       <ng-container *ngIf="kind === 'mediator'">
@@ -265,16 +275,6 @@
         <button type="button" class="pcard__action" *ngIf="p.promote_status == 1" aria-label="Demote" (click)="promotedemoteMediatorProduct(p, 2)">
           <i class="fa fa-level-down" aria-hidden="true"></i>
           <span class="pcard__tip">Demote</span>
-        </button>
-        <button
-          type="button"
-          class="pcard__action"
-          *ngIf="p.submission_count > 0 || p.promote_id"
-          aria-label="View submissions"
-          (click)="viewSubmissions(p)"
-        >
-          <i class="fa fa-list-alt" aria-hidden="true"></i>
-          <span class="pcard__tip">View submissions</span>
         </button>
       </ng-container>
 
@@ -439,7 +439,24 @@
             <i class="fa fa-cube"></i>
           </span>
         </td>
-        <td class="cell-name">{{ p.name }}</td>
+          <td class="cell-name">
+          {{ p.name }}
+          <a
+            *ngIf="hasProductSheet(p)"
+            class="pcard__link pcard__link--sheet"
+            [href]="productSheetUrl(p)"
+            target="_blank"
+            rel="noopener"
+            (click)="$event.stopPropagation()"
+          >
+            <i class="fa fa-check-circle" aria-hidden="true"></i>
+            Sheet Connected
+          </a>
+          <span *ngIf="!hasProductSheet(p)" class="pcard__sheet-missing">
+            <i class="fa fa-table" aria-hidden="true"></i>
+            No Google Sheet
+          </span>
+        </td>
         <td class="cell-muted">{{ p.brand_name || ('#' + p.brand_id) }}</td>
         <td class="cell-num">{{ p.order_limit || '—' }}</td>
         <td>
@@ -588,6 +605,21 @@
             >
               Open product link
             </a>
+            <a
+              *ngIf="hasProductSheet(p)"
+              class="pcard__link pcard__link--sheet"
+              [href]="productSheetUrl(p)"
+              target="_blank"
+              rel="noopener"
+              (click)="$event.stopPropagation()"
+            >
+              <i class="fa fa-check-circle" aria-hidden="true"></i>
+              Sheet Connected
+            </a>
+            <span *ngIf="!hasProductSheet(p)" class="pcard__sheet-missing">
+              <i class="fa fa-table" aria-hidden="true"></i>
+              No Google Sheet
+            </span>
           </td>
           <td class="cell-muted">{{ p.brand_name || ('#' + p.brand_id) }}</td>
           <td class="cell-num">{{ p.order_limit || '—' }}</td>
@@ -632,16 +664,6 @@
               >
                 <i class="fa fa-level-down" aria-hidden="true"></i>
                 <span class="table-tip">Demote</span>
-              </button>
-              <button
-                type="button"
-                class="table-icon-btn"
-                *ngIf="p.submission_count > 0 || p.promote_id"
-                aria-label="View submissions"
-                (click)="viewSubmissions(p)"
-              >
-                <i class="fa fa-list-alt" aria-hidden="true"></i>
-                <span class="table-tip">View submissions</span>
               </button>
             </div>
           </td>

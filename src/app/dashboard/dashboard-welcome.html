@@ -295,7 +295,7 @@
             <h3>Submission pipeline</h3>
             <p>{{ pipelineTotal }} product submissions by status</p>
           </div>
-          <a class="home-link" [routerLink]="isCompany ? '/submissions' : '/order-history'">
+          <a class="home-link" [routerLink]="isCompany || isMediator ? '/submissions' : '/my-submissions'">
             Open submissions <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
           </a>
         </div>
@@ -321,7 +321,7 @@
             <p class="home-queue__title">{{ awaitingReview || statusCount('pending_refunds') }} awaiting review</p>
             <p>Applications in submitted or review status</p>
           </div>
-          <a class="hero-btn hero-btn--outline" [routerLink]="isCompany ? '/submissions' : '/order-history'">Open queue</a>
+          <a class="hero-btn hero-btn--outline" [routerLink]="isCompany || isMediator ? '/submissions' : '/my-submissions'">Open queue</a>
         </div>
       </section>
 

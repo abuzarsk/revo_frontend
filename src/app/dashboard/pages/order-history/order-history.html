@@ -209,11 +209,6 @@
                       {{ order.refundAcceptStatus === 2 ? 'Apply for Refund' : 'Refund' }}
                     </button>
                   }
-                  @if (canViewRefund(order)) {
-                    <button type="button" class="oh-action-pill oh-action-pill--secondary" (click)="viewRefundSubmission(order)">
-                      View refund
-                    </button>
-                  }
                 </div>
               </div>
             }

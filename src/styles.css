@@ -1,76 +1,41 @@
 /* Revo design system – global styles */
+:root {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --text-base: 1rem;
+}
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
-body {
-  font-family: "Oxanium", sans-serif !important;
-  margin: 0 !important;
-}
-
-app-dashboard,
-app-dashboard *:not(.fa) {
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-}
-
-/* Auth shell: shared login + company/mediator/user signup (+ guest form auth) */
-app-home,
-app-home *:not(.fa),
-app-login,
-app-login *:not(.fa),
-app-signup,
-app-signup *:not(.fa),
-app-form-loading-page,
-app-form-loading-page *:not(.fa) {
-  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
-}
-
-app-home,
-app-login,
-app-signup,
-app-form-loading-page,
-app-bank-upi,
-app-order-history {
+html {
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* User Bank & UPI + Order History: match auth typography (overrides dashboard Inter) */
-app-bank-upi,
-app-bank-upi *:not(.fa),
-app-order-history,
-app-order-history *:not(.fa) {
-  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
+body {
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
 }
 
-app-home input,
-app-home button,
-app-home textarea,
-app-home select,
-app-login input,
-app-login button,
-app-login textarea,
-app-login select,
-app-signup input,
-app-signup button,
-app-signup textarea,
-app-signup select,
-app-form-loading-page input,
-app-form-loading-page button,
-app-form-loading-page textarea,
-app-form-loading-page select,
-app-bank-upi input,
-app-bank-upi button,
-app-bank-upi textarea,
-app-bank-upi select,
-app-order-history input,
-app-order-history button,
-app-order-history textarea,
-app-order-history select {
-  font-family: inherit !important;
+/* Universal Inter (keep icon fonts intact) */
+body *:not(.fa):not([class^="fa-"]):not([class*=" fa-"]):not(.material-icons) {
+  font-family: inherit;
+}
+
+input,
+button,
+textarea,
+select {
+  font-family: inherit;
+  font-size: inherit;
 }
 
 app-dashboard .tab.active,

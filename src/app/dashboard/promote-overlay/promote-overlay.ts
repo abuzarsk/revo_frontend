@@ -33,7 +33,8 @@ export class PromoteOverlay implements OnChanges {
   @Output() cancel = new EventEmitter<void>();
   @Output() confirm = new EventEmitter<PromoteOverlayResult>();
 
-  lessInput = '';
+  /** number inputs bind a number via ngModel — coerce before string ops */
+  lessInput: string | number = '';
   sheetInput = '';
   error = '';
 
@@ -59,7 +60,7 @@ export class PromoteOverlay implements OnChanges {
     if (this.submitting) {
       return;
     }
-    const trimmed = this.lessInput.trim();
+    const trimmed = String(this.lessInput ?? '').trim();
     if (trimmed === '') {
       this.error = 'Less amount is required.';
       return;
@@ -70,7 +71,7 @@ export class PromoteOverlay implements OnChanges {
       return;
     }
 
-    const sheet = this.sheetInput.trim();
+    const sheet = String(this.sheetInput ?? '').trim();
     if (sheet && !/^https?:\/\/.+/i.test(sheet)) {
       this.error = 'Enter a valid Google Sheet URL, or leave it blank.';
       return;

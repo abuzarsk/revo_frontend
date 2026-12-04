@@ -267,7 +267,7 @@ import { FormsModule } from '@angular/forms';
         flex-direction: column;
         background: transparent;
         color: oklch(0.25 0.035 260);
-        font-family: Inter, system-ui, sans-serif;
+        font-family: var(--font-sans);
       }
       .canvas-toolbar {
         display: flex;
