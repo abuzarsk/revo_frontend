@@ -129,21 +129,23 @@ export class LoginComponent {
   }
 
   handleGoogleLogin(response: any) {
-    console.log('Google Login Response:', response);
-    
-    this.apiservice.googleLogin(response.credential).subscribe((res: any) => {
-      console.log('Google Login Response:', res);
-      if(res!=null && res.data.token!=null && res.data.token!=''){
-        //this.afterSuccessFullLogin(res);
-        console.log('Token:', res.data.token);
-        localStorage.setItem(STORAGE_KEYS.TOKEN_OBJ, JSON.stringify(res.data));
-        localStorage.setItem(STORAGE_KEYS.CURRENT_ROLE, JSON.stringify(res.data.user.default_role));
-        this.router.navigate(['/dashboard']);
-        //localStorage.setItem('token_obj', JSON.stringify(res.data));
-      }else{
-        console.log('No token found');
-        //this.router.navigate(['/signup'], { queryParams });
-      }
+    this.error = null;
+    this.apiservice.googleLogin(response.credential).subscribe({
+      next: (res: any) => {
+        if (res?.data?.token) {
+          localStorage.setItem(STORAGE_KEYS.TOKEN_OBJ, JSON.stringify(res.data));
+          localStorage.setItem(
+            STORAGE_KEYS.CURRENT_ROLE,
+            JSON.stringify(res.data.user.default_role),
+          );
+          this.router.navigate(['/dashboard']);
+          return;
+        }
+        this.setLoginError(res?.message || 'Google sign-in failed. Please try again.');
+      },
+      error: (err: unknown) => {
+        this.setLoginError(this.extractLoginError(err, 'Google sign-in failed. Please try again.'));
+      },
     });
   }
 
@@ -157,59 +159,82 @@ export class LoginComponent {
 
   protected onSubmit(): void {
     this.submitted = true;
-    if (this.loginForm.valid) {
-      console.log('Login', this.loginForm.value);
-      // TODO: call auth service
-      if (!this.loginForm.value.value || !this.loginForm.value.password) {
-        this.error = "Email/Phone and Password are required.";
-        return;
-      }
-  
-      // INSERT_YOUR_CODE
-      const value = this.loginForm.value.value || '';
-      let isEmail = false;
-      let isPhone = false;
-  
-      // Simple email regex: checks for [something]@[something].[something]
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      // A simple phone regex: digits only, 10-15 length (update as per locale)
-      const phoneRegex = /^\d{10,15}$/;
-  
-      if (emailRegex.test(value)) {
-        isEmail = true;
-        console.log('Input is an email.');
-      } else if (phoneRegex.test(value)) {
-        isPhone = true;
-        console.log('Input is a phone number.');
-      } else {
-        this.error = "Input is neither valid email nor valid phone number.";
-        console.log('Input is neither valid email nor valid phone number.');
-      }
-  
-      var obj:any= this.loginForm.value;
-      if(isEmail==true){
-        obj.emailormobile="EMAIL";
-      }else{
-        obj.emailormobile="MOBILE";
-      }
+    this.error = null;
 
-      
-      this.apiservice.login(obj).subscribe((res: any) => {
-        
-        console.log('Login response', res);
-        if(res!=null && res.data.token!=null && res.data.token!=''){
-          localStorage.setItem(STORAGE_KEYS.TOKEN_OBJ, JSON.stringify(res.data));
-          localStorage.setItem(STORAGE_KEYS.CURRENT_ROLE, JSON.stringify(res.data.user.default_role));
-          this.router.navigate(['/dashboard']);
-        }else{
-          console.log('No token found');
-          //this.router.navigate(['/signup'], { queryParams });
-        }
-      },(error: any) => {
-        console.log('Login error', error);
-      }
-    );
+    if (!this.loginForm.valid) {
+      this.cdr.detectChanges();
+      return;
     }
+
+    if (!this.loginForm.value.value || !this.loginForm.value.password) {
+      this.setLoginError('Email/Phone and Password are required.');
+      return;
+    }
+
+    const value = String(this.loginForm.value.value || '').trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const phoneRegex = /^\d{10,15}$/;
+    const isEmail = emailRegex.test(value);
+    const isPhone = phoneRegex.test(value);
+
+    if (!isEmail && !isPhone) {
+      this.setLoginError('Enter a valid email or phone number.');
+      return;
+    }
+
+    const obj: Record<string, unknown> = {
+      ...this.loginForm.value,
+      value,
+      emailormobile: isEmail ? 'EMAIL' : 'MOBILE',
+    };
+
+    this.apiservice.login(obj).subscribe({
+      next: (res: any) => {
+        if (res?.data?.token) {
+          localStorage.setItem(STORAGE_KEYS.TOKEN_OBJ, JSON.stringify(res.data));
+          localStorage.setItem(
+            STORAGE_KEYS.CURRENT_ROLE,
+            JSON.stringify(res.data.user.default_role),
+          );
+          this.router.navigate(['/dashboard']);
+          return;
+        }
+        this.setLoginError(res?.message || 'Login failed. Please try again.');
+      },
+      error: (err: unknown) => {
+        this.setLoginError(this.extractLoginError(err, 'Invalid credentials. Please try again.'));
+      },
+    });
+  }
+
+  private extractLoginError(err: unknown, fallback: string): string {
+    const httpErr = err as {
+      error?: { message?: string } | string;
+      message?: string;
+      status?: number;
+    };
+    const body = httpErr?.error;
+    if (typeof body === 'string' && body.trim()) {
+      return body.trim();
+    }
+    if (body && typeof body === 'object' && typeof body.message === 'string' && body.message.trim()) {
+      return body.message.trim();
+    }
+    if (typeof httpErr?.message === 'string' && httpErr.message.trim() && !httpErr.message.startsWith('Http failure')) {
+      return httpErr.message.trim();
+    }
+    if (httpErr?.status === 401) {
+      return 'Invalid credentials. Please try again.';
+    }
+    if (httpErr?.status === 400) {
+      return 'Email or phone and password are required.';
+    }
+    return fallback;
+  }
+
+  private setLoginError(message: string): void {
+    this.error = message;
+    this.cdr.detectChanges();
   }
 
   protected togglePasswordVisibility(): void {

@@ -99,7 +99,7 @@
               <label for="ifsc-code">IFSC code</label>
               <input id="ifsc-code" type="text" formControlName="revo_bank_ifsc" placeholder="e.g. HDFC0001234" />
               @if (isInvalid(bankForm, 'revo_bank_ifsc')) {
-                <span class="field-error">Enter a valid IFSC code.</span>
+                <span class="field-error">IFSC code is required.</span>
               }
             </div>
             <button type="submit" class="payout-add" [disabled]="saving || loading">
@@ -126,7 +126,7 @@
         <p class="payout-empty">No payout methods saved yet.</p>
       } @else {
         <ul class="payout-list">
-          @for (method of savedMethods; track method.kind) {
+          @for (method of savedMethods; track method.id ?? method.title) {
             <li class="payout-row">
               <span class="payout-row__icon" [class.payout-row__icon--upi]="method.kind === 'upi'" aria-hidden="true">
                 <i class="fa" [class.fa-university]="method.kind === 'bank'" [class.fa-envelope-o]="method.kind === 'upi'"></i>
@@ -137,6 +137,15 @@
               </div>
               @if (method.primary) {
                 <span class="payout-primary">Primary</span>
+              } @else if (method.id != null) {
+                <button
+                  type="button"
+                  class="payout-primary-btn"
+                  [disabled]="settingPrimaryId != null || saving || loading"
+                  (click)="setAsPrimary(method)"
+                >
+                  {{ settingPrimaryId === method.id ? 'Updating…' : 'Set primary' }}
+                </button>
               }
             </li>
           }

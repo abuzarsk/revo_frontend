@@ -4,6 +4,17 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Apiservice } from '../../../../services/apiservice';
 import { getTokenFromLocalStorage, STORAGE_KEYS } from '../../../../constants';
 
+interface BankRow {
+  id?: number | string;
+  revo_bank_holder_name?: string;
+  revo_user_bank_name?: string;
+  revo_back_account_no?: string;
+  revo_bank_ifsc?: string;
+  revo_user_upi?: string;
+  revo_upi_display_name?: string;
+  is_primary?: number | string | boolean;
+}
+
 @Component({
   selector: 'app-bank-upi',
   imports: [CommonModule, ReactiveFormsModule],
@@ -14,11 +25,12 @@ export class BankUpi implements OnInit {
   token: any = null;
   loading = false;
   saving = false;
+  settingPrimaryId: string | number | null = null;
   loadError = '';
   saveMessage = '';
   saveError = '';
-  hasExistingBankDetails = false;
   payoutMethod: 'upi' | 'bank' = 'upi';
+  rows: BankRow[] = [];
 
   bankForm: FormGroup;
   upiForm: FormGroup;
@@ -32,11 +44,14 @@ export class BankUpi implements OnInit {
       revo_bank_holder_name: ['', Validators.required],
       revo_user_bank_name: ['', Validators.required],
       revo_back_account_no: ['', [Validators.required, Validators.pattern(/^\d{9,18}$/)]],
-      revo_bank_ifsc: ['', [Validators.required]],
+      revo_bank_ifsc: ['', Validators.required],
     });
 
     this.upiForm = this.fb.group({
-      revo_user_upi: ['', [Validators.required, Validators.pattern(/^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}$/)]],
+      revo_user_upi: [
+        '',
+        [Validators.required, Validators.pattern(/^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}$/)],
+      ],
       revo_upi_display_name: [''],
     });
   }
@@ -49,6 +64,7 @@ export class BankUpi implements OnInit {
   loadBankUpi(): void {
     if (!this.token) {
       this.loadError = 'Please log in to manage bank and UPI details.';
+      this.cdr.detectChanges();
       return;
     }
 
@@ -56,50 +72,25 @@ export class BankUpi implements OnInit {
     this.loadError = '';
     this.apiService.getBankUpi(this.token).subscribe({
       next: (res: any) => {
-        const data = res?.data ?? res ?? {};
-        this.hasExistingBankDetails = this.hasBankData(data);
-        this.bankForm.patchValue({
-          revo_bank_holder_name: data.revo_bank_holder_name ?? data.accountHolderName ?? '',
-          revo_user_bank_name: data.revo_user_bank_name ?? data.bankName ?? '',
-          revo_back_account_no: data.revo_back_account_no ?? data.accountNumber ?? '',
-          revo_bank_ifsc: data.revo_bank_ifsc ?? data.ifscCode ?? '',
-        });
-        this.upiForm.patchValue({
-          revo_user_upi: data.revo_user_upi ?? data.upiId ?? '',
-          revo_upi_display_name: data.revo_upi_display_name ?? data.upiName ?? '',
-        });
+        this.rows = this.normalizeRows(res?.data ?? res);
         this.loading = false;
         this.cdr.detectChanges();
       },
       error: (err: any) => {
-        console.error(err);
         if (err?.status !== 404) {
           this.loadError = err?.error?.message ?? 'Failed to load bank and UPI details.';
         }
+        this.rows = [];
         this.loading = false;
         this.cdr.detectChanges();
       },
     });
   }
 
-  saveBankDetails(): void {
-    if (this.bankForm.invalid) {
-      this.bankForm.markAllAsTouched();
-      return;
-    }
-    this.saveDetails({ ...this.bankForm.value, ...this.upiForm.value }, 'bank');
-  }
-
-  saveUpiDetails(): void {
-    if (this.upiForm.invalid) {
-      this.upiForm.markAllAsTouched();
-      return;
-    }
-    this.saveDetails({ ...this.bankForm.value, ...this.upiForm.value }, 'upi');
-  }
-
   setPayoutMethod(value: string): void {
     this.payoutMethod = value === 'bank' ? 'bank' : 'upi';
+    this.saveMessage = '';
+    this.saveError = '';
   }
 
   addPayoutMethod(): void {
@@ -110,93 +101,106 @@ export class BankUpi implements OnInit {
     this.saveUpiDetails();
   }
 
-  get savedMethods(): Array<{ kind: 'bank' | 'upi'; title: string; subtitle: string; primary: boolean }> {
-    const methods: Array<{ kind: 'bank' | 'upi'; title: string; subtitle: string; primary: boolean }> = [];
-    const bank = this.bankForm.getRawValue();
-    const upi = this.upiForm.getRawValue();
-    const hasBank = !!(bank.revo_user_bank_name || bank.revo_back_account_no);
-    const hasUpi = !!upi.revo_user_upi;
-
-    if (hasBank) {
-      const bankName = bank.revo_user_bank_name || 'Bank account';
-      methods.push({
-        kind: 'bank',
-        title: `${bankName} ${this.maskAccount(bank.revo_back_account_no)}`.trim(),
-        subtitle: bank.revo_bank_holder_name || 'Bank payout',
-        primary: true,
-      });
-    }
-
-    if (hasUpi) {
-      methods.push({
-        kind: 'upi',
-        title: upi.revo_user_upi,
-        subtitle: upi.revo_upi_display_name || 'UPI payout',
-        primary: !hasBank,
-      });
-    }
-
-    return methods;
-  }
-
-  private maskAccount(account: string): string {
-    const digits = String(account || '').replace(/\D/g, '');
-    if (!digits) {
-      return '';
-    }
-    return `···· ${digits.slice(-4)}`;
-  }
-
-  saveAll(): void {
-    if (this.bankForm.invalid || this.upiForm.invalid) {
+  saveBankDetails(): void {
+    if (this.bankForm.invalid) {
       this.bankForm.markAllAsTouched();
+      this.cdr.detectChanges();
+      return;
+    }
+
+    const raw = this.bankForm.getRawValue();
+    const payload = {
+      revo_bank_holder_name: String(raw.revo_bank_holder_name || '').trim(),
+      revo_user_bank_name: String(raw.revo_user_bank_name || '').trim(),
+      revo_back_account_no: String(raw.revo_back_account_no || '').replace(/\D/g, ''),
+      revo_bank_ifsc: String(raw.revo_bank_ifsc || '').trim().toUpperCase(),
+      revo_user_upi: '',
+      revo_upi_display_name: '',
+    };
+
+    this.createMethod(payload, 'bank');
+  }
+
+  saveUpiDetails(): void {
+    if (this.upiForm.invalid) {
       this.upiForm.markAllAsTouched();
-      return;
-    }
-    this.saveDetails({ ...this.bankForm.value, ...this.upiForm.value }, 'all');
-  }
-
-  private hasBankData(data: any): boolean {
-    return !!(
-      data?.id ||
-      data?.revo_back_account_no ||
-      data?.revo_bank_holder_name ||
-      data?.revo_user_bank_name ||
-      data?.revo_bank_ifsc
-    );
-  }
-
-  private saveDetails(payload: Record<string, string>, scope: 'bank' | 'upi' | 'all'): void {
-    if (!this.token) {
+      this.cdr.detectChanges();
       return;
     }
 
-    this.saving = true;
+    const raw = this.upiForm.getRawValue();
+    const payload = {
+      revo_user_upi: String(raw.revo_user_upi || '').trim(),
+      revo_upi_display_name: String(raw.revo_upi_display_name || '').trim(),
+      revo_bank_holder_name: '',
+      revo_user_bank_name: '',
+      revo_back_account_no: '',
+      revo_bank_ifsc: '',
+    };
+
+    this.createMethod(payload, 'upi');
+  }
+
+  get savedMethods(): Array<{
+    id: string | number | null;
+    kind: 'bank' | 'upi';
+    title: string;
+    subtitle: string;
+    primary: boolean;
+  }> {
+    return this.rows
+      .map((row) => {
+        const isPrimary = Number(row.is_primary) === 1;
+        const account = String(row.revo_back_account_no || '').trim();
+        const upi = String(row.revo_user_upi || '').trim();
+
+        if (account) {
+          const bankName = String(row.revo_user_bank_name || 'Bank account').trim();
+          return {
+            id: row.id ?? null,
+            kind: 'bank' as const,
+            title: `${bankName} ${this.maskAccount(account)}`.trim(),
+            subtitle: String(row.revo_bank_holder_name || 'Bank payout').trim(),
+            primary: isPrimary,
+          };
+        }
+
+        if (upi) {
+          return {
+            id: row.id ?? null,
+            kind: 'upi' as const,
+            title: upi,
+            subtitle: String(row.revo_upi_display_name || 'UPI payout').trim(),
+            primary: isPrimary,
+          };
+        }
+
+        return null;
+      })
+      .filter((row): row is NonNullable<typeof row> => row != null);
+  }
+
+  setAsPrimary(method: { id: string | number | null; primary: boolean }): void {
+    if (!this.token || method.id == null || method.primary || this.settingPrimaryId != null) {
+      return;
+    }
+
+    this.settingPrimaryId = method.id;
     this.saveMessage = '';
     this.saveError = '';
+    this.cdr.detectChanges();
 
-    const shouldUpdate = this.hasExistingBankDetails;
-
-    const request$ = shouldUpdate
-      ? this.apiService.updateBankUpi(this.token, payload)
-      : this.apiService.saveBankUpi(this.token, payload);
-
-    request$.subscribe({
+    this.apiService.setPrimaryBankUpi(this.token, method.id).subscribe({
       next: () => {
-        if (scope === 'bank' || scope === 'all' || this.hasBankData(payload)) {
-          this.hasExistingBankDetails = true;
-        }
-        this.saveMessage =
-          shouldUpdate
-            ? 'Bank and UPI details updated successfully.'
-            : 'Bank and UPI details saved successfully.';
-        this.saving = false;
+        this.saveMessage = 'Primary payout method updated.';
+        this.settingPrimaryId = null;
+        this.loadBankUpi();
         this.cdr.detectChanges();
       },
       error: (err: any) => {
-        console.error(err);
-        this.saveError = err?.error?.message ?? 'Failed to save bank and UPI details.';
-        this.saving = false;
+        this.saveError =
+          err?.error?.message || 'Failed to set primary payout method.';
+        this.settingPrimaryId = null;
         this.cdr.detectChanges();
       },
     });
@@ -205,5 +209,84 @@ export class BankUpi implements OnInit {
   isInvalid(form: FormGroup, field: string): boolean {
     const control = form.get(field);
     return !!(control && control.invalid && (control.dirty || control.touched));
+  }
+
+  private createMethod(
+    payload: Record<string, string>,
+    kind: 'bank' | 'upi',
+  ): void {
+    if (!this.token) {
+      this.saveError = 'Please log in to manage bank and UPI details.';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    this.saving = true;
+    this.saveMessage = '';
+    this.saveError = '';
+    this.cdr.detectChanges();
+
+    this.apiService.saveBankUpi(this.token, payload).subscribe({
+      next: () => {
+        this.saveMessage =
+          kind === 'bank'
+            ? 'Bank account added successfully.'
+            : 'UPI method added successfully.';
+        this.saving = false;
+        if (kind === 'bank') {
+          this.bankForm.reset({
+            revo_bank_holder_name: '',
+            revo_user_bank_name: '',
+            revo_back_account_no: '',
+            revo_bank_ifsc: '',
+          });
+        } else {
+          this.upiForm.reset({
+            revo_user_upi: '',
+            revo_upi_display_name: '',
+          });
+        }
+        this.loadBankUpi();
+        this.cdr.detectChanges();
+      },
+      error: (err: any) => {
+        this.saveError =
+          err?.error?.message ||
+          (err?.status === 409
+            ? kind === 'bank'
+              ? 'This bank account is already saved.'
+              : 'This UPI ID is already saved.'
+            : 'Failed to save payout method.');
+        this.saving = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  private normalizeRows(data: unknown): BankRow[] {
+    if (Array.isArray(data)) {
+      return data.filter((row) => row && typeof row === 'object') as BankRow[];
+    }
+    if (data && typeof data === 'object') {
+      const row = data as BankRow;
+      if (
+        row.id != null ||
+        row.revo_back_account_no ||
+        row.revo_user_upi ||
+        row.revo_user_bank_name ||
+        row.revo_bank_holder_name
+      ) {
+        return [row];
+      }
+    }
+    return [];
+  }
+
+  private maskAccount(account: string): string {
+    const digits = String(account || '').replace(/\D/g, '');
+    if (!digits) {
+      return '';
+    }
+    return `···· ${digits.slice(-4)}`;
   }
 }

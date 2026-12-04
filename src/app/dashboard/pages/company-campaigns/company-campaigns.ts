@@ -2,11 +2,9 @@ import {
   afterNextRender,
   ChangeDetectorRef,
   Component,
-  Inject,
   OnInit,
-  PLATFORM_ID,
 } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import {
   ENTITY_TYPE_IDS,
@@ -36,30 +34,34 @@ export class CompanyCampaigns implements OnInit {
   loadError = '';
 
   private token = '';
-  private browserReady = false;
+  private started = false;
 
   constructor(
     private api: Apiservice,
     private cdr: ChangeDetectorRef,
     private router: Router,
-    @Inject(PLATFORM_ID) private platformId: object,
   ) {
-    afterNextRender(() => this.initFromBrowser());
+    afterNextRender(() => this.start());
   }
 
   ngOnInit(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      this.initFromBrowser();
+    if (typeof window !== 'undefined') {
+      this.start();
     }
   }
 
-  private initFromBrowser(): void {
-    if (!isPlatformBrowser(this.platformId) || this.browserReady) {
+  private start(): void {
+    if (typeof window === 'undefined' || this.started) {
       return;
     }
-    this.browserReady = true;
-    this.token = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ)?.token || '';
-    const role = Number(getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE));
+    this.started = true;
+    const tokenObj = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ);
+    this.token = tokenObj?.token || '';
+    const role = Number(
+      getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE) ??
+        tokenObj?.user?.default_role ??
+        NaN,
+    );
     if (role !== ENTITY_TYPE_IDS.COMPANY) {
       this.router.navigate(['/']);
       return;

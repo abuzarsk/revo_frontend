@@ -15,6 +15,64 @@ app-dashboard *:not(.fa) {
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 
+/* Auth shell: shared login + company/mediator/user signup (+ guest form auth) */
+app-home,
+app-home *:not(.fa),
+app-login,
+app-login *:not(.fa),
+app-signup,
+app-signup *:not(.fa),
+app-form-loading-page,
+app-form-loading-page *:not(.fa) {
+  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
+}
+
+app-home,
+app-login,
+app-signup,
+app-form-loading-page,
+app-bank-upi,
+app-order-history {
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* User Bank & UPI + Order History: match auth typography (overrides dashboard Inter) */
+app-bank-upi,
+app-bank-upi *:not(.fa),
+app-order-history,
+app-order-history *:not(.fa) {
+  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
+}
+
+app-home input,
+app-home button,
+app-home textarea,
+app-home select,
+app-login input,
+app-login button,
+app-login textarea,
+app-login select,
+app-signup input,
+app-signup button,
+app-signup textarea,
+app-signup select,
+app-form-loading-page input,
+app-form-loading-page button,
+app-form-loading-page textarea,
+app-form-loading-page select,
+app-bank-upi input,
+app-bank-upi button,
+app-bank-upi textarea,
+app-bank-upi select,
+app-order-history input,
+app-order-history button,
+app-order-history textarea,
+app-order-history select {
+  font-family: inherit !important;
+}
+
 app-dashboard .tab.active,
 app-dashboard .button--primary {
   background: linear-gradient(135deg, #9a78ff 0%, #6d45f3 100%) !important;

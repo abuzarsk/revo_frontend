@@ -1,12 +1,11 @@
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import {
   afterNextRender,
-  ChangeDetectorRef,
   Component,
-  Inject,
   OnDestroy,
   OnInit,
-  PLATFORM_ID,
+  computed,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -83,29 +82,32 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   statusFilter: 'all' | 'action' | SubmissionStatus = 'all';
   productFilter = 'all';
 
-  loading = true;
-  loadError = '';
-  rows: SubmissionRow[] = [];
-  products: SubmissionProduct[] = [];
-  counts: Record<SubmissionStatus, number> = {
+  readonly ready = signal(false);
+  readonly isLoading = signal(true);
+  readonly loadError = signal('');
+  readonly rows = signal<SubmissionRow[]>([]);
+  readonly products = signal<SubmissionProduct[]>([]);
+  readonly counts = signal<Record<SubmissionStatus, number>>({
     submitted: 0,
     under_review: 0,
     approved: 0,
     rejected: 0,
     paid: 0,
-  };
+  });
 
   page = 1;
   lastPage = 1;
   total = 0;
   perPage = 10;
-  selected: SubmissionRow | null = null;
+  readonly selectedRow = signal<SubmissionRow | null>(null);
   pendingAction: 'accept' | 'reject' | null = null;
   reviewRemark = '';
   reviewImageFile: File | null = null;
   reviewImagePreview: string | null = null;
   reviewSubmitting = false;
   feedback = '';
+  readonly routeId = signal<string | null>(null);
+  readonly showDetail = computed(() => this.selectedRow() != null || !!this.routeId());
 
   readonly statuses: { key: SubmissionStatus; label: string; badge: string }[] = [
     { key: 'submitted', label: 'Submitted', badge: 'cp-badge--submitted' },
@@ -117,46 +119,51 @@ export class CompanySubmissions implements OnInit, OnDestroy {
 
   private token = '';
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
-  private browserReady = false;
+  private started = false;
   private routeSub: Subscription | null = null;
-  detailId: string | null = null;
   private syncingRoute = false;
 
   constructor(
     private api: Apiservice,
-    private cdr: ChangeDetectorRef,
     private router: Router,
     private route: ActivatedRoute,
-    @Inject(PLATFORM_ID) private platformId: object,
   ) {
-    // Hydration does not re-run ngOnInit; load after first browser render.
-    afterNextRender(() => this.initFromBrowser());
+    // Mount the data view only after the client render pass so SSR/hydration
+    // cannot leave a disconnected DOM shell stuck on “Loading…”.
+    afterNextRender(() => {
+      this.ready.set(true);
+      this.start();
+    });
   }
 
-  ngOnInit(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      this.initFromBrowser();
-    }
-  }
+  ngOnInit(): void {}
 
-  private initFromBrowser(): void {
-    if (!isPlatformBrowser(this.platformId) || this.browserReady) {
+  private start(): void {
+    if (typeof window === 'undefined' || this.started) {
       return;
     }
-    this.browserReady = true;
-    this.token = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ)?.token || '';
-    const role = Number(getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE));
+    this.started = true;
+
+    const tokenObj = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ);
+    this.token = tokenObj?.token || '';
+    const role = Number(
+      getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE) ??
+        tokenObj?.user?.default_role ??
+        NaN,
+    );
     if (role !== ENTITY_TYPE_IDS.COMPANY) {
       this.router.navigate(['/']);
       return;
     }
+
     this.routeSub = this.route.paramMap.subscribe((params) => {
       const nextId = params.get('id');
-      this.detailId = nextId && nextId.trim() !== '' ? nextId.trim() : null;
-      if (this.detailId) {
-        this.loadDetail(this.detailId);
+      const id = nextId && nextId.trim() !== '' ? nextId.trim() : null;
+      this.routeId.set(id);
+      if (id) {
+        this.loadDetail(id);
       } else {
-        this.selected = null;
+        this.selectedRow.set(null);
         this.pendingAction = null;
         this.load(this.page || 1);
       }
@@ -183,7 +190,7 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   }
 
   countFor(key: SubmissionStatus): number {
-    return this.counts[key] ?? 0;
+    return this.counts()[key] ?? 0;
   }
 
   badgeFor(status: string): string {
@@ -222,7 +229,7 @@ export class CompanySubmissions implements OnInit, OnDestroy {
     this.pendingAction = null;
     this.reviewRemark = '';
     this.feedback = '';
-    this.selected = row;
+    this.selectedRow.set(row);
     this.syncingRoute = true;
     this.router.navigate(['/', ROUTES.SUBMISSIONS, row.id]).finally(() => {
       this.syncingRoute = false;
@@ -233,7 +240,7 @@ export class CompanySubmissions implements OnInit, OnDestroy {
     this.pendingAction = null;
     this.reviewRemark = '';
     this.feedback = '';
-    this.selected = null;
+    this.selectedRow.set(null);
     this.syncingRoute = true;
     this.router.navigate(['/', ROUTES.SUBMISSIONS]).finally(() => {
       this.syncingRoute = false;
@@ -511,7 +518,7 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   }
 
   submitReview(): void {
-    const row = this.selected;
+    const row = this.selectedRow();
     if (!row || !this.pendingAction || !this.token) {
       return;
     }
@@ -553,7 +560,7 @@ export class CompanySubmissions implements OnInit, OnDestroy {
         this.reviewRemark = '';
         this.clearReviewImage();
         this.reviewSubmitting = false;
-        if (this.detailId) {
+        if (this.routeId()) {
           this.loadDetail(String(row.id));
         } else {
           this.load(this.page, row.id);
@@ -563,7 +570,6 @@ export class CompanySubmissions implements OnInit, OnDestroy {
         this.reviewSubmitting = false;
         this.feedback =
           error?.error?.message || error?.message || 'Could not update this submission.';
-        this.cdr.detectChanges();
       },
     });
   }
@@ -585,7 +591,7 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   }
 
   goToPage(page: number): void {
-    if (page < 1 || page > this.lastPage || page === this.page || this.loading) {
+    if (page < 1 || page > this.lastPage || page === this.page || this.isLoading()) {
       return;
     }
     this.load(page);
@@ -620,62 +626,60 @@ export class CompanySubmissions implements OnInit, OnDestroy {
 
   private loadDetail(id: string): void {
     if (!this.token) {
-      this.loading = false;
-      this.loadError = 'Please log in to view submissions.';
-      this.selected = null;
-      this.cdr.detectChanges();
+      this.isLoading.set(false);
+      this.loadError.set('Please log in to view submissions.');
+      this.selectedRow.set(null);
       return;
     }
 
     // Keep current detail visible while refreshing after accept/reject.
-    if (!this.selected || String(this.selected.id) !== String(id)) {
-      this.loading = true;
+    if (!this.selectedRow() || String(this.selectedRow()!.id) !== String(id)) {
+      this.isLoading.set(true);
     }
-    this.loadError = '';
+    this.loadError.set('');
     this.api.getCompanySubmissions(this.token, 1, 1, { id }).subscribe({
       next: (res: any) => {
-        const payload = res?.data ?? {};
-        const items = Array.isArray(payload.data) ? payload.data : [];
-        const match = items
-          .map((row: any) => this.normalizeRow(row))
-          .find((row: SubmissionRow) => String(row.id) === String(id));
-        if (!match) {
-          this.selected = null;
-          this.loadError = 'Submission not found.';
-          this.loading = false;
-          this.cdr.detectChanges();
-          if (!this.syncingRoute) {
-            this.router.navigate(['/', ROUTES.SUBMISSIONS]);
+        try {
+          const payload = res?.data ?? {};
+          const items = Array.isArray(payload.data) ? payload.data : [];
+          const match = items
+            .map((row: any) => this.normalizeRow(row))
+            .find((row: SubmissionRow) => String(row.id) === String(id));
+          if (!match) {
+            this.selectedRow.set(null);
+            this.loadError.set('Submission not found.');
+            if (!this.syncingRoute) {
+              this.router.navigate(['/', ROUTES.SUBMISSIONS]);
+            }
+            return;
           }
-          return;
+          this.selectedRow.set(match);
+          this.loadError.set('');
+        } catch (err) {
+          this.selectedRow.set(null);
+          this.loadError.set(err instanceof Error ? err.message : 'Failed to parse submission.');
+        } finally {
+          this.isLoading.set(false);
         }
-        this.selected = match;
-        this.loading = false;
-        this.cdr.detectChanges();
       },
       error: (error: { error?: { message?: string }; message?: string }) => {
-        this.selected = null;
-        this.loading = false;
-        this.loadError =
-          error?.error?.message ||
-          error?.message ||
-          'Failed to load submission.';
-        this.cdr.detectChanges();
+        this.selectedRow.set(null);
+        this.isLoading.set(false);
+        this.loadError.set(error?.error?.message || error?.message || 'Failed to load submission.');
       },
     });
   }
 
-  private load(page: number, keepId: string | number | null = this.selected?.id ?? null): void {
+  private load(page: number, keepId: string | number | null = this.selectedRow()?.id ?? null): void {
     if (!this.token) {
-      this.loading = false;
-      this.loadError = 'Please log in to view submissions.';
-      this.rows = [];
-      this.cdr.detectChanges();
+      this.isLoading.set(false);
+      this.loadError.set('Please log in to view submissions.');
+      this.rows.set([]);
       return;
     }
 
-    this.loading = true;
-    this.loadError = '';
+    this.isLoading.set(true);
+    this.loadError.set('');
     this.api
       .getCompanySubmissions(this.token, page, this.perPage, {
         product_id: this.productFilter,
@@ -684,44 +688,48 @@ export class CompanySubmissions implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (res: any) => {
-          const payload = res?.data ?? {};
-          const items = Array.isArray(payload.data) ? payload.data : [];
-          this.rows = items.map((row: any) => this.normalizeRow(row));
-          this.products = Array.isArray(payload.products) ? payload.products : [];
-          const counts = payload.counts ?? {};
-          this.counts = {
-            submitted: Number(counts.submitted ?? 0),
-            under_review: Number(counts.under_review ?? 0),
-            approved: Number(counts.approved ?? 0),
-            rejected: Number(counts.rejected ?? 0),
-            paid: Number(counts.paid ?? 0),
-          };
-          const pagination = payload.pagination ?? {};
-          this.page = Number(pagination.page ?? page);
-          this.perPage = Number(pagination.per_page ?? this.perPage);
-          this.total = Number(pagination.total ?? items.length);
-          this.lastPage = Math.max(1, Number(pagination.total_pages ?? 1));
-          if (this.detailId) {
-            this.selected =
-              this.rows.find((row) => String(row.id) === String(this.detailId)) ??
-              this.selected;
-          } else if (keepId != null) {
-            this.selected =
-              this.rows.find((row) => String(row.id) === String(keepId)) ?? null;
-          } else {
-            this.selected = null;
+          try {
+            const payload = res?.data ?? {};
+            const items = Array.isArray(payload.data) ? payload.data : [];
+            this.rows.set(items.map((row: any) => this.normalizeRow(row)));
+            this.products.set(Array.isArray(payload.products) ? payload.products : []);
+            const counts = payload.counts ?? {};
+            this.counts.set({
+              submitted: Number(counts.submitted ?? 0),
+              under_review: Number(counts.under_review ?? 0),
+              approved: Number(counts.approved ?? 0),
+              rejected: Number(counts.rejected ?? 0),
+              paid: Number(counts.paid ?? 0),
+            });
+            const pagination = payload.pagination ?? {};
+            this.page = Number(pagination.page ?? page);
+            this.perPage = Number(pagination.per_page ?? this.perPage);
+            this.total = Number(pagination.total ?? items.length);
+            this.lastPage = Math.max(1, Number(pagination.total_pages ?? 1));
+            if (this.routeId()) {
+              this.selectedRow.set(
+                this.rows().find((row) => String(row.id) === String(this.routeId())) ??
+                  this.selectedRow(),
+              );
+            } else if (keepId != null) {
+              this.selectedRow.set(
+                this.rows().find((row) => String(row.id) === String(keepId)) ?? null,
+              );
+            } else {
+              this.selectedRow.set(null);
+            }
+            this.loadError.set('');
+          } catch (err) {
+            this.rows.set([]);
+            this.loadError.set(err instanceof Error ? err.message : 'Failed to parse submissions.');
+          } finally {
+            this.isLoading.set(false);
           }
-          this.loading = false;
-          this.cdr.detectChanges();
         },
         error: (error: { error?: { message?: string }; message?: string }) => {
-          this.rows = [];
-          this.loading = false;
-          this.loadError =
-            error?.error?.message ||
-            error?.message ||
-            'Failed to load submissions.';
-          this.cdr.detectChanges();
+          this.rows.set([]);
+          this.isLoading.set(false);
+          this.loadError.set(error?.error?.message || error?.message || 'Failed to load submissions.');
         },
       });
   }

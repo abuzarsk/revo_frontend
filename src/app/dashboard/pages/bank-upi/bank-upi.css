@@ -1,5 +1,16 @@
+:host {
+  display: block;
+  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
 .bank-upi-page {
   padding: 0;
+  font-family: inherit;
+  font-size: 1rem;
 }
 
 .bank-upi-intro {
@@ -34,15 +45,17 @@
 
 .bank-upi-title {
   margin: 0;
-  font-size: 1.85rem;
+  font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: -0.03em;
+  line-height: 1.2;
   color: #151821;
 }
 
 .bank-upi-subtitle {
   margin: 0.3rem 0 0;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
   color: #8b93a7;
 }
 
@@ -113,13 +126,14 @@
 .bank-upi-form input {
   width: 100%;
   box-sizing: border-box;
-  height: 2.7rem;
+  height: 2.75rem;
   border-radius: 999px;
   border: 1px solid #e6e8ef;
   background: #f7f8fb;
   padding: 0 1rem;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 1rem;
+  font-weight: 400;
   color: #151821;
 }
 
@@ -203,6 +217,30 @@
   font-weight: 600;
 }
 
+.payout-primary-btn {
+  flex-shrink: 0;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #d9dce6;
+  border-radius: 999px;
+  background: #fff;
+  color: #374151;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.payout-primary-btn:hover:not(:disabled) {
+  border-color: #6d45f3;
+  color: #6d45f3;
+  background: #f7f3ff;
+}
+
+.payout-primary-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .payout-note {
   margin: 0.4rem 0 0;
   padding: 0.75rem 0.85rem;
@@ -258,8 +296,8 @@
 }
 
 .bank-upi-form label {
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 500;
   color: #374151;
 }
 
@@ -311,10 +349,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.45rem 1.1rem;
-  font-size: 0.875rem;
+  padding: 0.55rem 1.15rem;
+  font: inherit;
+  font-size: 1rem;
   font-weight: 600;
-  border-radius: 0.375rem;
+  letter-spacing: -0.01em;
+  border-radius: 0.75rem;
   border: none;
   cursor: pointer;
   transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.1s ease;

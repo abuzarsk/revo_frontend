@@ -843,6 +843,14 @@ export class Apiservice {
     );
   }
 
+  setPrimaryBankUpi(token: any, id: string | number) {
+    return this.http.post(
+      environment.apiBaseUrl + environment.apis.bankUpi + '/primary',
+      { id },
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
 
   postAuthProductForm(data: any, token?: string | null) {
     const options: { headers?: { Authorization: string } } = {};

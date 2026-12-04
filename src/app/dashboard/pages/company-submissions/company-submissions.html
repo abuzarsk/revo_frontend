@@ -12,17 +12,19 @@
     <span class="cp-status"><span class="cp-status__dot" aria-hidden="true"></span>All systems operational</span>
   </header>
 
-  @if (selected || detailId) {
+  @if (!ready()) {
+    <p class="cp-empty" style="margin: 0; border: 0; border-radius: 0">Loading submissions…</p>
+  } @else if (showDetail()) {
     <div class="cp-detail-shell">
       <button type="button" class="cp-back" (click)="closeDetail()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
         Back to submissions
       </button>
 
-      @if (!selected) {
+      @if (!selectedRow()) {
         <section class="cp-panel">
           <p class="cp-empty" style="margin: 0; border: 0; border-radius: 0">
-            {{ loading ? 'Loading submission…' : (loadError || 'Submission not found.') }}
+            {{ isLoading() ? 'Loading submission…' : (loadError() || 'Submission not found.') }}
           </p>
         </section>
       } @else {
@@ -32,30 +34,30 @@
             <div class="cp-detail-hero__copy">
               <p class="cp-detail-kicker">Submission</p>
               <div class="cp-detail-hero__title-row">
-                <h2>{{ selected.product_name || 'Submission' }}</h2>
-                <span class="cp-badge" [ngClass]="badgeFor(selected.status)">{{ labelFor(selected.status) }}</span>
+                <h2>{{ selectedRow()!.product_name || 'Submission' }}</h2>
+                <span class="cp-badge" [ngClass]="badgeFor(selectedRow()!.status)">{{ labelFor(selectedRow()!.status) }}</span>
               </div>
               <div class="cp-detail-meta">
                 <span class="cp-detail-chip">
                   <span class="cp-detail-chip__label">Member</span>
-                  <strong>{{ selected.revo_user_name || '—' }}</strong>
+                  <strong>{{ selectedRow()!.revo_user_name || '—' }}</strong>
                 </span>
                 <span class="cp-detail-chip">
                   <span class="cp-detail-chip__label">Promoted by</span>
                   <strong>
-                    {{ promotedByLabel(selected) }}
-                    @if (promoterTypeLabel(selected)) {
-                      <em>{{ promoterTypeLabel(selected) }}</em>
+                    {{ promotedByLabel(selectedRow()!) }}
+                    @if (promoterTypeLabel(selectedRow()!)) {
+                      <em>{{ promoterTypeLabel(selectedRow()!) }}</em>
                     }
                   </strong>
                 </span>
                 <span class="cp-detail-chip">
                   <span class="cp-detail-chip__label">Channel</span>
-                  <strong>{{ channelLabel(selected) }}</strong>
+                  <strong>{{ channelLabel(selectedRow()!) }}</strong>
                 </span>
                 <span class="cp-detail-chip">
                   <span class="cp-detail-chip__label">Submitted</span>
-                  <strong>{{ formatWhen(selected.created_on) }}</strong>
+                  <strong>{{ formatWhen(selectedRow()!.created_on) }}</strong>
                 </span>
               </div>
             </div>
@@ -67,11 +69,11 @@
               <p>Member-submitted product form details</p>
             </div>
             <div class="cp-detail-grid">
-              <ng-container *ngTemplateOutlet="answerFields; context: { fields: fieldsFor(selected) }" />
+              <ng-container *ngTemplateOutlet="answerFields; context: { fields: fieldsFor(selectedRow()!) }" />
             </div>
           </section>
 
-          @if (hasReview(selected)) {
+          @if (hasReview(selectedRow()!)) {
             <section class="cp-detail-section">
               <div class="cp-detail-section__head">
                 <h3>Refund details</h3>
@@ -80,9 +82,9 @@
               <div class="cp-detail-grid">
                 <div class="cp-fact">
                   <span class="cp-fact__label">Expected price</span>
-                  <div class="cp-fact__value">{{ money(selected.expected_price) }}</div>
+                  <div class="cp-fact__value">{{ money(selectedRow()!.expected_price) }}</div>
                 </div>
-                @if (screenshotUrl(selected); as shot) {
+                @if (screenshotUrl(selectedRow()!); as shot) {
                   <div class="cp-fact cp-fact--media">
                     <span class="cp-fact__label">Refund screenshot</span>
                     <a class="cp-media" [href]="shot" target="_blank" rel="noopener">
@@ -90,16 +92,16 @@
                     </a>
                   </div>
                 }
-                @if (reviewFieldsFor(selected).length) {
-                  <ng-container *ngTemplateOutlet="answerFields; context: { fields: reviewFieldsFor(selected) }" />
+                @if (reviewFieldsFor(selectedRow()!).length) {
+                  <ng-container *ngTemplateOutlet="answerFields; context: { fields: reviewFieldsFor(selectedRow()!) }" />
                 } @else {
                   <p class="cp-none cp-none--inline">No refund form answers submitted.</p>
                 }
-                @if (selected.refund_accept_reject_remark) {
+                @if (selectedRow()!.refund_accept_reject_remark) {
                   <div class="cp-fact cp-fact--wide">
                     <span class="cp-fact__label">Company note</span>
                     <div class="cp-fact__value cp-fact__value--multiline">
-                      {{ selected.refund_accept_reject_remark }}
+                      {{ selectedRow()!.refund_accept_reject_remark }}
                     </div>
                   </div>
                 }
@@ -148,7 +150,7 @@
               <h3>Actions</h3>
               <p>Company review for this submission</p>
             </div>
-            @if (needsAction(selected)) {
+            @if (needsAction(selectedRow()!)) {
               <div class="cp-action-row">
                 <button type="button" class="cp-btn" (click)="beginReview('accept')">Accept refund</button>
                 <button type="button" class="cp-btn cp-btn--danger" (click)="beginReview('reject')">Reject</button>
@@ -201,7 +203,7 @@
               <p>Status changes for this submission</p>
             </div>
             <ol class="cp-timeline">
-              @for (event of historyFor(selected); track event.status + event.at) {
+              @for (event of historyFor(selectedRow()!); track event.status + event.at) {
                 <li class="cp-timeline__item">
                   <span class="cp-timeline__dot" aria-hidden="true"></span>
                   <div class="cp-timeline__body">
@@ -213,7 +215,7 @@
                     @if (event.remark) {
                       <p class="cp-timeline__note">{{ event.remark }}</p>
                     }
-                    @if (event.status === 'paid' && screenshotUrl(selected); as shot) {
+                    @if (event.status === 'paid' && screenshotUrl(selectedRow()!); as shot) {
                       <a class="cp-media cp-media--sm" [href]="shot" target="_blank" rel="noopener">
                         <img [src]="shot" alt="Refund screenshot" />
                       </a>
@@ -262,18 +264,18 @@
     </select>
     <select class="cp-select" [(ngModel)]="productFilter" (ngModelChange)="onProductChange()" aria-label="Filter product">
       <option value="all">All products</option>
-      @for (product of products; track product.id) {
+      @for (product of products(); track product.id) {
         <option [value]="'' + product.id">{{ product.name }}</option>
       }
     </select>
   </div>
 
   <section class="cp-panel" style="padding: 0; overflow: hidden">
-    @if (loading) {
+    @if (isLoading()) {
       <p class="cp-empty" style="margin: 0; border: 0; border-radius: 0">Loading submissions…</p>
-    } @else if (loadError) {
-      <p class="cp-empty" style="margin: 0; border: 0; border-radius: 0">{{ loadError }}</p>
-    } @else if (!rows.length) {
+    } @else if (loadError()) {
+      <p class="cp-empty" style="margin: 0; border: 0; border-radius: 0">{{ loadError() }}</p>
+    } @else if (!rows().length) {
       <p class="cp-empty" style="margin: 0; border: 0; border-radius: 0">No submissions match.</p>
     } @else {
       <div class="cp-table-wrap">
@@ -291,7 +293,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (row of rows; track row.id) {
+            @for (row of rows(); track row.id) {
               <tr>
                 <td>{{ row.product_name || '—' }}</td>
                 <td>{{ row.revo_user_name || '—' }}</td>

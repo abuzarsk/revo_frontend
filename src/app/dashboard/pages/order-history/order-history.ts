@@ -30,6 +30,7 @@ interface SubmissionField {
   label: string;
   value: string;
   imageUrl: string | null;
+  linkUrl: string | null;
 }
 
 interface SubmissionFieldColumn {
@@ -105,6 +106,7 @@ export class OrderHistory implements OnInit {
   loadError = '';
 
   expandedOrderId: string | number | null = null;
+  brokenProductImages = new Set<string | number>();
   searchQuery = '';
   platformFilter = 'all';
   statusFilter = 'all';
@@ -188,10 +190,18 @@ export class OrderHistory implements OnInit {
     this.loadOrders(1);
   }
 
-  orderTone(order: OrderHistoryRow): 'refunded' | 'delivered' | 'shipped' | 'processing' | 'cancelled' {
+  orderTone(
+    order: OrderHistoryRow
+  ): 'refunded' | 'delivered' | 'shipped' | 'processing' | 'cancelled' | 'rejected' {
     const key = order.statusKey;
-    if (key === 'refund_form_filled' || key === 'approved') {
+    if (order.refundAcceptStatus === 1 || key === 'approved' || key === 'refund_accepted') {
       return 'refunded';
+    }
+    if (order.refundAcceptStatus === 2 || key === 'rejected' || key === 'refund_rejected') {
+      return 'rejected';
+    }
+    if (key === 'refund_form_filled') {
+      return 'processing';
     }
     if (key === 'paid') {
       return 'delivered';
@@ -199,32 +209,79 @@ export class OrderHistory implements OnInit {
     if (key === 'brand_paid') {
       return 'shipped';
     }
-    if (key === 'cancelled' || key === 'rejected') {
+    if (key === 'cancelled') {
       return 'cancelled';
     }
     return 'processing';
   }
 
   orderStatusText(order: OrderHistoryRow): string {
+    if (order.refundAcceptStatus === 1) {
+      return 'Refund Accepted';
+    }
+    if (order.refundAcceptStatus === 2) {
+      return 'Refund Rejected';
+    }
+    if (order.refundSubmissionCount > 0) {
+      return 'Refund pending';
+    }
+    const label = (order.statusLabel || '').trim();
+    if (label && label !== '—') {
+      return label.replace(/\b\w/g, (ch) => ch.toUpperCase());
+    }
     const tone = this.orderTone(order);
     return tone.charAt(0).toUpperCase() + tone.slice(1);
   }
 
   statusIcon(order: OrderHistoryRow): string {
     const tone = this.orderTone(order);
-    if (tone === 'delivered') {
+    if (tone === 'delivered' || tone === 'refunded') {
       return 'fa-check';
     }
-    if (tone === 'cancelled') {
+    if (tone === 'cancelled' || tone === 'rejected') {
       return 'fa-times-circle';
     }
     if (tone === 'shipped') {
       return 'fa-truck';
     }
-    if (tone === 'refunded') {
-      return 'fa-undo';
-    }
     return 'fa-history';
+  }
+
+  refundDecisionLabel(order: OrderHistoryRow): string {
+    if (order.refundAcceptStatus === 1) {
+      return 'Refund Accepted';
+    }
+    if (order.refundAcceptStatus === 2) {
+      return 'Refund Rejected';
+    }
+    if (order.refundSubmissionCount > 0) {
+      return 'Pending review';
+    }
+    return 'No refund yet';
+  }
+
+  refundDecisionTone(
+    order: OrderHistoryRow
+  ): 'accepted' | 'rejected' | 'pending' | 'none' {
+    if (order.refundAcceptStatus === 1) {
+      return 'accepted';
+    }
+    if (order.refundAcceptStatus === 2) {
+      return 'rejected';
+    }
+    if (order.refundSubmissionCount > 0) {
+      return 'pending';
+    }
+    return 'none';
+  }
+
+  hasRefundDecision(order: OrderHistoryRow): boolean {
+    return (
+      order.refundAcceptStatus === 1 ||
+      order.refundAcceptStatus === 2 ||
+      !!(order.refundRemark && order.refundRemark !== '—') ||
+      !!order.refundPaymentImage
+    );
   }
 
   get totalSpent(): number {
@@ -303,6 +360,17 @@ export class OrderHistory implements OnInit {
         }
       }
     }
+
+    for (const field of Object.values(order.submission)) {
+      const label = this.getFieldLabel(field, '').toLowerCase();
+      if (!/order\s*amt|order\s*amount|amount|price/.test(label)) {
+        continue;
+      }
+      const value = Number(this.getFieldValue(field).replace(/[^\d.]/g, ''));
+      if (Number.isFinite(value) && value > 0) {
+        return value;
+      }
+    }
     return null;
   }
 
@@ -377,49 +445,27 @@ export class OrderHistory implements OnInit {
 
     const labelLookup = new Map(columns.map((col) => [col.key, col.label]));
 
-    const fields = Object.entries(payload).map(([key, field]) =>
-      this.buildSubmissionField(
-        key,
-        this.resolveRefundFieldLabel(key, labelLookup.get(key) ?? key),
-        field,
-        type === 'refund'
+    return Object.entries(payload)
+      .filter(([key]) => !this.isRefundDecisionKey(key))
+      .map(([key, field]) =>
+        this.buildSubmissionField(
+          key,
+          this.resolveRefundFieldLabel(key, labelLookup.get(key) ?? key),
+          field,
+          type === 'refund'
+        )
       )
-    );
-
-    if (type === 'refund') {
-      return this.mergeRefundMetaFields(order, fields);
-    }
-
-    return fields.filter((field) => field.value !== '—' || field.imageUrl);
+      .filter((field) => field.value !== '—' || field.imageUrl || field.linkUrl);
   }
 
-  private mergeRefundMetaFields(
-    order: OrderHistoryRow,
-    fields: SubmissionField[]
-  ): SubmissionField[] {
-    const existingKeys = new Set(fields.map((field) => field.key));
-    const metaFields: SubmissionField[] = [];
-
-    if (order.refundRemark && order.refundRemark !== '—' && !existingKeys.has('accept_reject_remark')) {
-      metaFields.push({
-        key: 'accept_reject_remark',
-        label: REFUND_META_FIELD_LABELS['accept_reject_remark'],
-        value: order.refundRemark,
-        imageUrl: null,
-      });
-    }
-
-    if (order.refundPaymentImage && !existingKeys.has('accept_reject_screenshot')) {
-      metaFields.push({
-        key: 'accept_reject_screenshot',
-        label: REFUND_META_FIELD_LABELS['accept_reject_screenshot'],
-        value: '—',
-        imageUrl: order.refundPaymentImage,
-      });
-    }
-
-    return [...fields, ...metaFields].filter(
-      (field) => field.value !== '—' || field.imageUrl
+  private isRefundDecisionKey(key: string): boolean {
+    const normalized = key.toLowerCase();
+    return (
+      normalized.includes('accept_reject') ||
+      normalized.includes('accept_status') ||
+      normalized === 'refund_remark' ||
+      normalized === 'refund_image' ||
+      normalized === 'refund_image_url'
     );
   }
 
@@ -476,6 +522,14 @@ export class OrderHistory implements OnInit {
     if (link) {
       window.open(link, '_blank', 'noopener');
     }
+  }
+
+  onProductImageError(order: OrderHistoryRow): void {
+    this.brokenProductImages.add(order.id);
+  }
+
+  hasProductImage(order: OrderHistoryRow): boolean {
+    return !!order.productImageUrl && !this.brokenProductImages.has(order.id);
   }
 
   refundSubmission(order: OrderHistoryRow): void {
@@ -555,9 +609,16 @@ export class OrderHistory implements OnInit {
       })
       .subscribe({
         next: (res: unknown) => {
-          this.applyApiResponse(res, page);
-          this.loading = false;
-          this.cdr.detectChanges();
+          try {
+            this.applyApiResponse(res, page);
+          } catch (err) {
+            console.error(err);
+            this.orders = [];
+            this.loadError = 'Failed to render order history.';
+          } finally {
+            this.loading = false;
+            this.cdr.detectChanges();
+          }
         },
         error: (err: { error?: { message?: string }; message?: string }) => {
           console.error(err);
@@ -722,18 +783,25 @@ export class OrderHistory implements OnInit {
       statusLabel: this.resolveStatusLabel(record, refundSubmissionCount, refundAcceptStatus),
       statusKey: this.resolveStatusKey(record, refundSubmissionCount, refundAcceptStatus),
       refundRemark: this.readString(
-        record['accept_reject_remark'] ??
+        record['refund_remark'] ??
+          record['accept_reject_remark'] ??
           record['refund_accept_reject_remark'] ??
+          (raw['refund_submission'] as Record<string, unknown> | undefined)?.[
+            'accept_reject_remark'
+          ] ??
           record['status_remark'] ??
-          record['remark']??
-          record['refund_remark'],
+          record['remark'],
         '—'
       ),
       refundPaymentImage: this.resolveRefundPaymentImage(
-        record['accept_reject_screenshot'] ??
+        record['refund_image_url'] ??
+          record['refund_image'] ??
+          record['accept_reject_screenshot'] ??
           record['refund_accept_reject_screenshot'] ??
-          record['refund_payment_image']??
-          record['refund_image_url']
+          record['refund_payment_image'] ??
+          (raw['refund_submission'] as Record<string, unknown> | undefined)?.[
+            'accept_reject_screenshot'
+          ]
       ),
       refundSubmissionCount,
       refundAcceptStatus,
@@ -854,32 +922,11 @@ export class OrderHistory implements OnInit {
   }
 
   private enrichRefundSubmission(
-    record: Record<string, unknown>,
+    _record: Record<string, unknown>,
     refundSubmission: Record<string, unknown>
   ): Record<string, unknown> {
-    const enriched = { ...refundSubmission };
-
-    const remark =
-      record['accept_reject_remark'] ?? record['refund_accept_reject_remark'];
-    const screenshot =
-      record['accept_reject_screenshot'] ?? record['refund_accept_reject_screenshot'];
-
-    if (remark != null && remark !== '' && enriched['accept_reject_remark'] == null) {
-      enriched['accept_reject_remark'] = {
-        label: REFUND_META_FIELD_LABELS['accept_reject_remark'],
-        value: remark,
-      };
-    }
-
-    if (screenshot != null && screenshot !== '' && enriched['accept_reject_screenshot'] == null) {
-      enriched['accept_reject_screenshot'] = {
-        label: REFUND_META_FIELD_LABELS['accept_reject_screenshot'],
-        value: screenshot,
-        type: 'image',
-      };
-    }
-
-    return enriched;
+    // Keep refund form answers only; accept/reject decision is rendered separately.
+    return { ...refundSubmission };
   }
 
   private buildSubmissionField(
@@ -894,12 +941,29 @@ export class OrderHistory implements OnInit {
     );
     const value = this.getFieldValue(rawField);
     const imageUrl = this.resolveFieldImageUrl(rawField, value, key);
+    const linkUrl = imageUrl ? null : this.resolveFieldLinkUrl(value, key, label);
     return {
       key,
       label,
       value: imageUrl ? '—' : value,
       imageUrl,
+      linkUrl,
     };
+  }
+
+  private resolveFieldLinkUrl(value: string, key: string, label: string): string | null {
+    if (!value || value === '—') {
+      return null;
+    }
+    const haystack = `${key} ${label}`.toLowerCase();
+    const looksLikeLinkField = /link|url|website|review/.test(haystack);
+    if (/^https?:\/\//i.test(value)) {
+      return value;
+    }
+    if (looksLikeLinkField && /^[\w.-]+\.[a-z]{2,}/i.test(value)) {
+      return `https://${value}`;
+    }
+    return null;
   }
 
   private resolveFieldImageUrl(
@@ -1109,27 +1173,64 @@ export class OrderHistory implements OnInit {
     record: Record<string, unknown>,
     product: Record<string, unknown>
   ): string | null {
-    const candidates = [
-      product['product_image'],
+    // Prefer product photo filenames first. Some API rows return a bad
+    // photo_url pointing at form_images / refunds that 404.
+    const filenameCandidates = [
       product['photo'],
-      product['image'],
-      record['product_image'],
-      record['photo'],
-      record['image'],
-      raw['product_image'],
-      raw['photo'],
-      raw['image'],
+      product['product_image'],
       product['revo_product_image'],
+      record['photo'],
+      record['product_image'],
       record['revo_product_image'],
+      raw['photo'],
+      raw['product_image'],
     ];
 
-    for (const candidate of candidates) {
-      const url = this.resolveUploadImageUrl(candidate, IMAGE_FOLDERS.PRODUCTS);
+    for (const candidate of filenameCandidates) {
+      if (candidate == null || candidate === '') {
+        continue;
+      }
+      const asText = String(candidate).trim();
+      if (!asText || /^https?:\/\//i.test(asText) || asText.includes('/')) {
+        continue;
+      }
+      const url = this.resolveUploadImageUrl(asText, IMAGE_FOLDERS.PRODUCTS);
       if (url) {
         return url;
       }
     }
+
+    const urlCandidates = [
+      product['photo_url'],
+      product['image_url'],
+      product['product_image_url'],
+      product['image'],
+      record['photo_url'],
+      record['image_url'],
+      record['image'],
+      raw['photo_url'],
+      raw['image_url'],
+      raw['image'],
+      ...filenameCandidates,
+    ];
+
+    for (const candidate of urlCandidates) {
+      const url = this.resolveUploadImageUrl(candidate, IMAGE_FOLDERS.PRODUCTS);
+      if (!url || this.isNonProductImageUrl(url)) {
+        continue;
+      }
+      return url;
+    }
     return null;
+  }
+
+  private isNonProductImageUrl(url: string): boolean {
+    const lower = url.toLowerCase();
+    return (
+      lower.includes('/form_images/') ||
+      lower.includes('/refunds/') ||
+      lower.includes('/companies/')
+    );
   }
 
   private resolveUploadImageUrl(
@@ -1195,7 +1296,6 @@ export class OrderHistory implements OnInit {
   }
 
   private resolveRefundPaymentImage(screenshot: unknown): string | null {
-    console.log(screenshot);
     return this.resolveUploadImageUrl(screenshot, IMAGE_FOLDERS.REFUNDS);
   }
 

@@ -1,12 +1,11 @@
 import {
   afterNextRender,
-  ChangeDetectorRef,
   Component,
-  Inject,
   OnInit,
-  PLATFORM_ID,
+  computed,
+  signal,
 } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -46,12 +45,13 @@ interface RefundRow {
   styleUrls: ['../company-portal/company-portal.css'],
 })
 export class CompanyRefunds implements OnInit {
-  query = '';
-  status: 'all' | RefundStatus = 'all';
-  loading = true;
-  loadError = '';
-  rows: RefundRow[] = [];
-  selected: RefundRow | null = null;
+  readonly ready = signal(false);
+  readonly isLoading = signal(true);
+  readonly loadError = signal('');
+  readonly rows = signal<RefundRow[]>([]);
+  readonly selectedRow = signal<RefundRow | null>(null);
+  readonly querySig = signal('');
+  readonly statusSig = signal<'all' | RefundStatus>('all');
 
   readonly pills = [
     { value: 'all' as const, label: 'All' },
@@ -61,30 +61,32 @@ export class CompanyRefunds implements OnInit {
   ];
 
   private token = '';
-  private browserReady = false;
+  private started = false;
 
   constructor(
     private api: Apiservice,
-    private cdr: ChangeDetectorRef,
     private router: Router,
-    @Inject(PLATFORM_ID) private platformId: object,
   ) {
-    afterNextRender(() => this.initFromBrowser());
+    afterNextRender(() => {
+      this.ready.set(true);
+      this.start();
+    });
   }
 
-  ngOnInit(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      this.initFromBrowser();
-    }
-  }
+  ngOnInit(): void {}
 
-  private initFromBrowser(): void {
-    if (!isPlatformBrowser(this.platformId) || this.browserReady) {
+  private start(): void {
+    if (typeof window === 'undefined' || this.started) {
       return;
     }
-    this.browserReady = true;
-    this.token = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ)?.token || '';
-    const role = Number(getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE));
+    this.started = true;
+    const tokenObj = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ);
+    this.token = tokenObj?.token || '';
+    const role = Number(
+      getTokenFromLocalStorage(STORAGE_KEYS.CURRENT_ROLE) ??
+        tokenObj?.user?.default_role ??
+        NaN,
+    );
     if (role !== ENTITY_TYPE_IDS.COMPANY) {
       this.router.navigate(['/']);
       return;
@@ -92,10 +94,11 @@ export class CompanyRefunds implements OnInit {
     this.load();
   }
 
-  get filtered(): RefundRow[] {
-    const query = this.query.trim().toLowerCase();
-    return this.rows.filter((row) => {
-      if (this.status !== 'all' && row.status !== this.status) {
+  readonly filtered = computed(() => {
+    const query = this.querySig().trim().toLowerCase();
+    const status = this.statusSig();
+    return this.rows().filter((row) => {
+      if (status !== 'all' && row.status !== status) {
         return false;
       }
       if (!query) {
@@ -112,32 +115,32 @@ export class CompanyRefunds implements OnInit {
         .toLowerCase();
       return haystack.includes(query);
     });
-  }
+  });
 
-  get orderValue(): number {
-    return this.rows.reduce((sum, row) => sum + (Number(row.product_price) || 0), 0);
-  }
+  readonly orderValue = computed(() =>
+    this.rows().reduce((sum, row) => sum + (Number(row.product_price) || 0), 0),
+  );
 
-  get refundsIssued(): number {
-    return this.rows
+  readonly refundsIssued = computed(() =>
+    this.rows()
       .filter((row) => row.status === 'paid')
-      .reduce((sum, row) => sum + (Number(row.expected_price) || 0), 0);
-  }
+      .reduce((sum, row) => sum + (Number(row.expected_price) || 0), 0),
+  );
 
-  get inTransit(): number {
-    return this.rows.filter((row) => row.status === 'under_review').length;
-  }
+  readonly inTransit = computed(
+    () => this.rows().filter((row) => row.status === 'under_review').length,
+  );
 
   setStatus(value: 'all' | RefundStatus): void {
-    this.status = value;
+    this.statusSig.set(value);
   }
 
   open(row: RefundRow): void {
-    this.selected = row;
+    this.selectedRow.set(row);
   }
 
   close(): void {
-    this.selected = null;
+    this.selectedRow.set(null);
   }
 
   money(value: number | null | undefined): string {
@@ -207,7 +210,7 @@ export class CompanyRefunds implements OnInit {
 
   exportCsv(): void {
     const header = 'Order,Product,Member,Price,Less,Expected price,Review link,Status\n';
-    const lines = this.filtered.map((row) =>
+    const lines = this.filtered().map((row) =>
       [
         row.order_id,
         row.product_name,
@@ -232,12 +235,11 @@ export class CompanyRefunds implements OnInit {
 
   private load(): void {
     if (!this.token) {
-      this.loading = false;
-      this.loadError = 'Please log in to view refunds.';
-      this.cdr.detectChanges();
+      this.isLoading.set(false);
+      this.loadError.set('Please log in to view refunds.');
       return;
     }
-    this.loading = true;
+    this.isLoading.set(true);
     this.loadPage(1, []);
   }
 
@@ -254,16 +256,14 @@ export class CompanyRefunds implements OnInit {
             this.loadPage(page + 1, all);
             return;
           }
-          this.rows = all;
-          this.loading = false;
-          this.loadError = '';
-          this.cdr.detectChanges();
+          this.rows.set(all);
+          this.isLoading.set(false);
+          this.loadError.set('');
         },
         error: (error: { error?: { message?: string }; message?: string }) => {
-          this.rows = [];
-          this.loading = false;
-          this.loadError = error?.error?.message || error?.message || 'Failed to load refunds.';
-          this.cdr.detectChanges();
+          this.rows.set([]);
+          this.isLoading.set(false);
+          this.loadError.set(error?.error?.message || error?.message || 'Failed to load refunds.');
         },
       });
   }

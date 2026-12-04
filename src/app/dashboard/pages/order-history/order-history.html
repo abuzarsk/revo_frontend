@@ -8,11 +8,11 @@
     <div class="oh-intro__row">
       <div>
         <h1 class="oh-intro__title">Order History</h1>
-        <p class="oh-intro__lede">Order History in Member Portal</p>
+        <p class="oh-intro__lede">Track submissions, refunds, and payout status in one place.</p>
       </div>
       <span class="oh-status">
         <span class="oh-status__dot" aria-hidden="true"></span>
-        All systems operational
+        Live
       </span>
     </div>
   </header>
@@ -88,11 +88,8 @@
     @if (!loading && orders.length) {
       <div class="oh-rows">
         @for (order of orders; track order.id) {
-          <article class="oh-row">
+          <article class="oh-row" [class.is-open]="expandedOrderId === order.id">
             <div class="oh-row__main">
-              <span class="oh-row__icon" [ngClass]="'oh-row__icon--' + orderTone(order)" aria-hidden="true">
-                <i class="fa" [ngClass]="statusIcon(order)"></i>
-              </span>
               <div class="oh-row__copy">
                 <p class="oh-row__title">
                   {{ order.productName }}
@@ -112,11 +109,48 @@
             </div>
             @if (expandedOrderId === order.id) {
               <div class="oh-row__detail">
-                @if (order.productLink) {
-                  <button type="button" class="oh-product-link" (click)="openProductLink(order.productLink)">
-                    <i class="fa fa-link" aria-hidden="true"></i> Open link
-                  </button>
-                }
+                <section class="oh-product">
+                  @if (hasProductImage(order)) {
+                    <img
+                      class="oh-product__image"
+                      [src]="order.productImageUrl!"
+                      [alt]="order.productName"
+                      (error)="onProductImageError(order)"
+                    />
+                  } @else {
+                    <div class="oh-product__image oh-product__image--empty" aria-hidden="true">
+                      <i class="fa fa-cube"></i>
+                    </div>
+                  }
+                  <div class="oh-product__copy">
+                    <p class="oh-product__kicker">Product details</p>
+                    <h3 class="oh-product__title">{{ order.productName }}</h3>
+                    <div class="oh-product__meta">
+                      @if (order.brandName && order.brandName !== '—') {
+                        <span>{{ order.brandName }}</span>
+                      }
+                      @if (order.platform && order.platform !== '—') {
+                        <span>{{ order.platform }}</span>
+                      }
+                      @if (order.companyName && order.companyName !== '—') {
+                        <span>{{ order.companyName }}</span>
+                      }
+                      @if (order.submittedAt && order.submittedAt !== '—') {
+                        <span>{{ order.submittedAt }}</span>
+                      }
+                      @if (orderAmount(order) !== null) {
+                        <span>{{ formatCurrency(orderAmount(order)!) }}</span>
+                      }
+                    </div>
+                    @if (order.productLink) {
+                      <button type="button" class="oh-product-link" (click)="openProductLink(order.productLink)">
+                        <i class="fa fa-external-link" aria-hidden="true"></i>
+                        Open product link
+                      </button>
+                    }
+                  </div>
+                </section>
+
                 <div class="oh-row__fields">
                   <div>
                     <p class="oh-row__field-label">Form submission</p>
@@ -127,6 +161,48 @@
                     <ng-container *ngTemplateOutlet="submissionFieldsTpl; context: { order: order, type: 'refund' }" />
                   </div>
                 </div>
+
+                <section class="oh-decision" [attr.data-tone]="refundDecisionTone(order)">
+                  <div class="oh-decision__head">
+                    <p class="oh-row__field-label">Accept &amp; refund</p>
+                    <span
+                      class="oh-decision__badge"
+                      [ngClass]="'oh-decision__badge--' + refundDecisionTone(order)"
+                    >
+                      {{ refundDecisionLabel(order) }}
+                    </span>
+                  </div>
+                  @if (hasRefundDecision(order)) {
+                    <div class="oh-decision__body">
+                      @if (order.refundRemark && order.refundRemark !== '—') {
+                        <div class="oh-field">
+                          <span class="oh-field__label">Company note</span>
+                          <span class="oh-field__value">{{ order.refundRemark }}</span>
+                        </div>
+                      }
+                      @if (order.refundPaymentImage) {
+                        <div class="oh-field">
+                          <span class="oh-field__label">Accept screenshot</span>
+                          <a
+                            class="oh-field__image-link"
+                            [href]="order.refundPaymentImage"
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            <img
+                              [src]="order.refundPaymentImage"
+                              alt="Refund accept screenshot"
+                              class="oh-field__image oh-field__image--lg"
+                            />
+                          </a>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <p class="oh-muted oh-muted--flush">No accept/reject decision yet.</p>
+                  }
+                </section>
+
                 <div class="oh-row__actions">
                   @if (canRequestRefund(order)) {
                     <button type="button" class="oh-action-pill oh-action-pill--primary" (click)="refundSubmission(order)">
@@ -200,6 +276,13 @@
             >
               <img [src]="field.imageUrl" [alt]="field.label" class="oh-field__image" />
             </a>
+          } @else if (field.linkUrl) {
+            <a
+              class="oh-field__link"
+              [href]="field.linkUrl"
+              target="_blank"
+              rel="noopener"
+            >{{ field.value }}</a>
           } @else {
             <span class="oh-field__value">{{ field.value }}</span>
           }
