@@ -81,15 +81,23 @@ export class LoginComponent {
       return;
     }
 
+    const clientId = String(environment.googleClientId || '').trim();
+    if (!clientId) {
+      console.warn('Google client ID is missing; Google sign-in will not show accounts.');
+      return;
+    }
+
     if (this.googleInitialized) {
       return;
     }
 
     google.accounts.id.initialize({
-      client_id: environment.googleClientId,
+      client_id: clientId,
       callback: (response: any) => {
         this.handleGoogleLogin(response);
       },
+      auto_select: false,
+      cancel_on_tap_outside: true,
     });
 
     this.googleInitialized = true;
@@ -97,6 +105,10 @@ export class LoginComponent {
 
   private renderGoogleButton(force = false): void {
     if (typeof google === 'undefined' || !google.accounts?.id) {
+      return;
+    }
+
+    if (!String(environment.googleClientId || '').trim()) {
       return;
     }
 
