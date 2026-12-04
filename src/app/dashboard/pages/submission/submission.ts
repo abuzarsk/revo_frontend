@@ -449,12 +449,34 @@ export class Submission implements OnInit {
   canReviewRefund(s: {
     refund_submission_count?: unknown;
     refund_accept_status?: unknown;
+    promoter_type?: unknown;
+    promoted_by_type?: unknown;
   }): boolean {
     if (!this.showRefundReviewColumn || this.getRefundSubmissionCount(s) !== 1) {
       return false;
     }
+    if (!this.isOwnPromotion(s)) {
+      return false;
+    }
     const status = this.getRefundAcceptStatus(s);
     return status !== 1 && status !== 2;
+  }
+
+  /** Accept/reject only when this login promoted the submission. */
+  isOwnPromotion(s: {
+    promoter_type?: unknown;
+    promoted_by_type?: unknown;
+  }): boolean {
+    const type = String(s?.promoter_type ?? s?.promoted_by_type ?? '')
+      .trim()
+      .toLowerCase();
+    if (this.isCompany) {
+      return type === 'company';
+    }
+    if (this.isMediator) {
+      return type === 'mediator';
+    }
+    return false;
   }
 
   isRefundReviewUpdating(s: { id?: string | number }): boolean {

@@ -26,22 +26,24 @@
       </div>
     </div>
 
-    <p class="sidebar-section">Main</p>
-    <nav class="sidebar-nav" aria-label="Main navigation">
-      @for (item of sidebarMenu; track item.key) {
-        <a
-          class="sidebar-link"
-          [routerLink]="item.route"
-          routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: true }"
-          [attr.title]="sidebarCollapsed && !mobileSidebarOpen ? item.label : null"
-          (click)="closeMobileSidebar()"
-        >
-          <i class="fa {{ getSidebarIcon(item.icon) }}" aria-hidden="true"></i>
-          <span class="sidebar-link__label">{{ item.label }}</span>
-        </a>
-      }
-    </nav>
+    @if (companyAccess !== 'pending') {
+      <p class="sidebar-section">Main</p>
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        @for (item of sidebarMenu; track item.key) {
+          <a
+            class="sidebar-link"
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            [attr.title]="sidebarCollapsed && !mobileSidebarOpen ? item.label : null"
+            (click)="closeMobileSidebar()"
+          >
+            <i class="fa {{ getSidebarIcon(item.icon) }}" aria-hidden="true"></i>
+            <span class="sidebar-link__label">{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+    }
 
     <div class="sidebar-footer">
       <p class="sidebar-section">Workspace</p>
@@ -96,55 +98,72 @@
         </div>
       </div>
 
-      <label class="header-search">
-        <i class="fa fa-search" aria-hidden="true"></i>
-        <input type="search" placeholder="Search products, companies, users..." aria-label="Search" />
-        <kbd>⌘K</kbd>
-      </label>
+      @if (companyAccess !== 'pending') {
+        <label class="header-search">
+          <i class="fa fa-search" aria-hidden="true"></i>
+          <input type="search" placeholder="Search products, companies, users..." aria-label="Search" />
+          <kbd>⌘K</kbd>
+        </label>
+      }
 
       <div class="content-header__actions">
-        <button type="button" class="icon-btn" aria-label="Notifications">
-          <i class="fa fa-bell-o" aria-hidden="true"></i>
-          <span class="icon-btn__dot" aria-hidden="true"></span>
-        </button>
-
-        <div class="workspace-menu">
-          <button
-            type="button"
-            class="workspace-chip"
-            [attr.aria-expanded]="workspaceMenuOpen"
-            (click)="toggleWorkspaceMenu($event)"
-          >
-            <span class="workspace-chip__avatar">{{ workspaceInitials(sidebarSubtitle) }}</span>
-            <span class="workspace-chip__label">{{ role ? getRoleLabel(role) : userName }}</span>
-            <i class="fa fa-angle-down" aria-hidden="true"></i>
+        @if (companyAccess !== 'pending') {
+          <button type="button" class="icon-btn" aria-label="Notifications">
+            <i class="fa fa-bell-o" aria-hidden="true"></i>
+            <span class="icon-btn__dot" aria-hidden="true"></span>
           </button>
 
-          @if (workspaceMenuOpen) {
-            <div class="workspace-popover" (click)="$event.stopPropagation()">
-              <p class="workspace-popover__label">Switch workspace</p>
-              @for (r of workspaceOptions; track r) {
-                <button
-                  type="button"
-                  class="workspace-option"
-                  [class.is-current]="r == role"
-                  (click)="selectWorkspace(r, $event)"
-                >
-                  <span class="workspace-option__mark">{{ workspaceInitials(workspaceName(r)) }}</span>
-                  <span class="workspace-option__name">{{ workspaceName(r) }}</span>
-                  @if (r == role) {
-                    <i class="fa fa-check" aria-hidden="true"></i>
-                  }
-                </button>
-              }
-            </div>
-          }
-        </div>
+          <div class="workspace-menu">
+            <button
+              type="button"
+              class="workspace-chip"
+              [attr.aria-expanded]="workspaceMenuOpen"
+              (click)="toggleWorkspaceMenu($event)"
+            >
+              <span class="workspace-chip__avatar">{{ workspaceInitials(sidebarSubtitle) }}</span>
+              <span class="workspace-chip__label">{{ role ? getRoleLabel(role) : userName }}</span>
+              <i class="fa fa-angle-down" aria-hidden="true"></i>
+            </button>
+
+            @if (workspaceMenuOpen) {
+              <div class="workspace-popover" (click)="$event.stopPropagation()">
+                <p class="workspace-popover__label">Switch workspace</p>
+                @for (r of workspaceOptions; track r) {
+                  <button
+                    type="button"
+                    class="workspace-option"
+                    [class.is-current]="r == role"
+                    (click)="selectWorkspace(r, $event)"
+                  >
+                    <span class="workspace-option__mark">{{ workspaceInitials(workspaceName(r)) }}</span>
+                    <span class="workspace-option__name">{{ workspaceName(r) }}</span>
+                    @if (r == role) {
+                      <i class="fa fa-check" aria-hidden="true"></i>
+                    }
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
       </div>
     </header>
 
     <main class="dashboard-content">
-      <router-outlet></router-outlet>
+      @if (companyAccess === 'pending') {
+        <section class="company-pending">
+          <p class="company-pending__kicker">Company request</p>
+          <h1>Waiting for approval</h1>
+          <p>{{ companyPendingMessage }}</p>
+          <button type="button" class="company-pending__check" (click)="refreshCompanyAccess()">
+            Check again
+          </button>
+        </section>
+      } @else if (companyAccess === 'unknown') {
+        <p class="company-pending__wait">Checking company approval…</p>
+      } @else {
+        <router-outlet></router-outlet>
+      }
     </main>
   </div>
 </div>

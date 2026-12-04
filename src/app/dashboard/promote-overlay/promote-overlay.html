@@ -1,0 +1,82 @@
+@if (open) {
+  <div class="promote-overlay" role="dialog" aria-modal="true" aria-labelledby="promote-overlay-title">
+    <div class="promote-overlay__backdrop" (click)="onCancel()"></div>
+    <div class="promote-overlay__modal" (click)="$event.stopPropagation()">
+      <header class="promote-overlay__header">
+        <div>
+          <p class="promote-overlay__kicker">Promote product</p>
+          <h2 id="promote-overlay-title" class="promote-overlay__title">
+            {{ productName || 'Product' }}
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="promote-overlay__close"
+          aria-label="Close"
+          [disabled]="submitting"
+          (click)="onCancel()"
+        >
+          &times;
+        </button>
+      </header>
+
+      <div class="promote-overlay__body">
+        <p class="promote-overlay__lede">
+          Set your less amount for this promotion.
+          @if (showGoogleSheet) {
+            Your Google Sheet is separate from the company sheet and is optional.
+          }
+        </p>
+
+        <label class="promote-overlay__field">
+          <span>Less amount <em>*</em></span>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            [(ngModel)]="lessInput"
+            placeholder="e.g. 50"
+            [disabled]="submitting"
+            (keyup.enter)="onConfirm()"
+          />
+        </label>
+
+        @if (showGoogleSheet) {
+          <label class="promote-overlay__field">
+            <span>Google Sheet URL <em class="is-optional">optional</em></span>
+            <input
+              type="url"
+              [(ngModel)]="sheetInput"
+              placeholder="https://docs.google.com/spreadsheets/..."
+              [disabled]="submitting"
+              (keyup.enter)="onConfirm()"
+            />
+          </label>
+        }
+
+        @if (error) {
+          <p class="promote-overlay__error">{{ error }}</p>
+        }
+      </div>
+
+      <footer class="promote-overlay__footer">
+        <button
+          type="button"
+          class="promote-overlay__btn promote-overlay__btn--ghost"
+          [disabled]="submitting"
+          (click)="onCancel()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="promote-overlay__btn promote-overlay__btn--primary"
+          [disabled]="submitting"
+          (click)="onConfirm()"
+        >
+          {{ submitting ? 'Promoting…' : 'Promote' }}
+        </button>
+      </footer>
+    </div>
+  </div>
+}

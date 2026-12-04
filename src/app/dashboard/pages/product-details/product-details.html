@@ -665,3 +665,14 @@
     &times;
   </button>
 </div>
+
+<app-promote-overlay
+  [open]="promoteOverlayOpen"
+  [productName]="product?.name || ''"
+  [initialLess]="promoteOverlayLess"
+  [initialSheet]="promoteOverlaySheet"
+  [submitting]="promoteOverlaySubmitting"
+  [showGoogleSheet]="true"
+  (cancel)="closePromoteOverlay()"
+  (confirm)="confirmMediatorPromote($event)"
+/>

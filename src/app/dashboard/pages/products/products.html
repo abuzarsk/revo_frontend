@@ -657,6 +657,17 @@
   <div class="brands-empty" *ngIf="!mediatorProductsLoading && !mediatorProducts.length">
     No products available to promote right now.
   </div>
+
+  <app-promote-overlay
+    [open]="promoteOverlayOpen"
+    [productName]="promoteTarget?.name || ''"
+    [initialLess]="promoteOverlayLess"
+    [initialSheet]="promoteOverlaySheet"
+    [submitting]="promoteOverlaySubmitting"
+    [showGoogleSheet]="true"
+    (cancel)="closePromoteOverlay()"
+    (confirm)="confirmMediatorPromote($event)"
+  />
 </div>
 
 <div *ngIf="role==ENTITY_TYPE_IDS.USER">

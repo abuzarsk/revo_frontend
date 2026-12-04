@@ -21,6 +21,10 @@ import {
   showingTo,
 } from '../products/products-pagination.model';
 import { promptPromoteLess } from '../../promote-less';
+import {
+  PromoteOverlay,
+  PromoteOverlayResult,
+} from '../../promote-overlay/promote-overlay';
 
 export interface SubmissionFieldColumn {
   key: string;
@@ -30,7 +34,7 @@ export interface SubmissionFieldColumn {
 @Component({
   selector: 'app-product-details',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PromoteOverlay],
   templateUrl: './product-details.html',
   styleUrl: './product-details.css',
 })
@@ -38,6 +42,8 @@ export class ProductDetails implements OnInit, OnDestroy {
   token: any = null;
   role: number | null = null;
   productId = '';
+  promoteOverlayOpen = false;
+  promoteOverlaySubmitting = false;
   //promoteId = '';
   product: any = null;
   loading = true;
@@ -795,12 +801,34 @@ export class ProductDetails implements OnInit, OnDestroy {
   canReviewRefund(s: {
     refund_submission_count?: unknown;
     refund_accept_status?: unknown;
+    promoter_type?: unknown;
+    promoted_by_type?: unknown;
   }): boolean {
     if (!this.showRefundReviewColumn || this.getRefundSubmissionCount(s) !== 1) {
       return false;
     }
+    if (!this.isOwnPromotion(s)) {
+      return false;
+    }
     const status = this.getRefundAcceptStatus(s);
     return status !== 1 && status !== 2;
+  }
+
+  /** Accept/reject only when this login promoted the submission. */
+  isOwnPromotion(s: {
+    promoter_type?: unknown;
+    promoted_by_type?: unknown;
+  }): boolean {
+    const type = String(s?.promoter_type ?? s?.promoted_by_type ?? '')
+      .trim()
+      .toLowerCase();
+    if (this.isCompany) {
+      return type === 'company';
+    }
+    if (this.isMediator) {
+      return type === 'mediator';
+    }
+    return false;
   }
 
   isRefundReviewUpdating(s: { id?: string | number }): boolean {
@@ -1553,29 +1581,89 @@ export class ProductDetails implements OnInit, OnDestroy {
       return;
     }
 
-    const payload: { product_id: any; status: number; less?: number } = {
+    if (status === 1) {
+      this.promoteOverlayOpen = true;
+      this.promoteOverlaySubmitting = false;
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.submitMediatorPromotion(status);
+  }
+
+  closePromoteOverlay(): void {
+    if (this.promoteOverlaySubmitting) {
+      return;
+    }
+    this.promoteOverlayOpen = false;
+    this.cdr.markForCheck();
+  }
+
+  confirmMediatorPromote(result: PromoteOverlayResult): void {
+    this.submitMediatorPromotion(1, result);
+  }
+
+  get promoteOverlayLess(): number | string | null {
+    return (
+      this.product?.mediator_less ??
+      this.product?.promote_less ??
+      this.product?.company_less ??
+      this.product?.less ??
+      null
+    );
+  }
+
+  get promoteOverlaySheet(): string {
+    return String(
+      this.product?.mediator_googlesheet_url ??
+        this.product?.promote_googlesheet_url ??
+        this.product?.googlesheet_url ??
+        '',
+    );
+  }
+
+  private submitMediatorPromotion(
+    status: number,
+    promoteFields?: PromoteOverlayResult,
+  ): void {
+    const productId = this.product?.id ?? this.productId;
+    if (!productId) {
+      alert('Product not found.');
+      return;
+    }
+
+    const payload: {
+      product_id: any;
+      status: number;
+      less?: number;
+      googlesheet_url?: string;
+    } = {
       product_id: productId,
       status,
     };
     if (status === 1) {
-      const less = promptPromoteLess(
-        this.product?.promote_less ?? this.product?.company_less ?? this.product?.less,
-      );
-      if (less === null) {
+      if (!promoteFields) {
         return;
       }
-      payload.less = less;
+      payload.less = promoteFields.less;
+      if (promoteFields.googlesheet_url) {
+        payload.googlesheet_url = promoteFields.googlesheet_url;
+      }
     }
 
     this.promotionUpdating = true;
+    this.promoteOverlaySubmitting = true;
     this.apiService.promotedemoteMediatorProduct(this.token, payload).subscribe({
       next: () => {
+        this.promoteOverlayOpen = false;
+        this.promoteOverlaySubmitting = false;
         this.loadProduct();
         this.cdr.markForCheck();
       },
       error: (error: unknown) => {
         console.error(error);
         this.promotionUpdating = false;
+        this.promoteOverlaySubmitting = false;
         const err = error as {
           error?: { message?: string };
           message?: string;

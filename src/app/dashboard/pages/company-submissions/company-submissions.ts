@@ -202,7 +202,11 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   }
 
   needsAction(row: SubmissionRow): boolean {
-    return row.status === 'under_review';
+    if (row.status !== 'under_review') {
+      return false;
+    }
+    // Company can accept/reject only refunds on submissions they promoted.
+    return row.promoter_type.trim().toLowerCase() === 'company';
   }
 
   isViewOnly(row: SubmissionRow): boolean {

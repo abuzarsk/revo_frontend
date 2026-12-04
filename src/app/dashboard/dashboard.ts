@@ -5,6 +5,7 @@ import { filter, Subscription } from 'rxjs';
 import {
   getTokenFromLocalStorage,
   ROUTES,
+  STATUS,
   STORAGE_KEYS,
   USER_ROLES,
   ADMIN_SIDEBAR_MENU,
@@ -47,6 +48,9 @@ export class Dashboard implements OnInit, OnDestroy {
   roles: number[] = [];
   userName = 'User';
   userInitials = 'U';
+  companyName = '';
+  companyAccess: 'unknown' | 'open' | 'pending' = 'open';
+  companyPendingMessage = '';
   sidebarCollapsed = false;
   mobileSidebarOpen = false;
   workspaceMenuOpen = false;
@@ -82,12 +86,11 @@ export class Dashboard implements OnInit, OnDestroy {
 
     this.sidebarCollapsed = localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
     this.sidebarMenu = this.getRoleFallbackMenu();
+    this.refreshCompanyAccess();
 
     this.routerSub = this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => this.closeMobileSidebar());
-
-
   }
 
   ngOnDestroy(): void {
@@ -364,5 +367,66 @@ export class Dashboard implements OnInit, OnDestroy {
         console.log(error);
       },
     });
+  }
+
+  refreshCompanyAccess(): void {
+    if (this.role !== 2 || !this.token) {
+      this.companyAccess = 'open';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const stored = getTokenFromLocalStorage(STORAGE_KEYS.TOKEN_OBJ);
+    const storedStatus = Number(stored?.user?.company_status);
+    this.companyAccess = storedStatus === STATUS.VERIFIED ? 'open' : 'unknown';
+
+    this.apiService.getOwnCompany(this.token).subscribe({
+      next: (res: any) => {
+        const data = res?.data && typeof res.data === 'object' ? res.data : {};
+        const status = Number(data.status ?? stored?.user?.company_status);
+        const name = String(data.company_name || data.name || data.alias || '').trim();
+        if (name) {
+          this.companyName = name;
+        }
+        this.rememberCompanyStatus(status);
+        this.companyAccess = status === STATUS.VERIFIED ? 'open' : 'pending';
+        this.companyPendingMessage =
+          status === STATUS.UNVERIFIED
+            ? 'A super admin still needs to accept this company. You can stay signed in, but nothing in this workspace is available yet.'
+            : 'This company account is not active.';
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        // Profile is allowed while pending; other failures still mean the workspace stays closed.
+        if (storedStatus === STATUS.VERIFIED) {
+          this.companyAccess = 'open';
+        } else {
+          this.companyAccess = 'pending';
+          this.companyPendingMessage =
+            'A super admin still needs to accept this company. You can stay signed in, but nothing in this workspace is available yet.';
+        }
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private rememberCompanyStatus(status: number): void {
+    if (!isPlatformBrowser(this.platformId) || !Number.isFinite(status)) {
+      return;
+    }
+    const raw = localStorage.getItem(STORAGE_KEYS.TOKEN_OBJ);
+    if (!raw) {
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed?.user || typeof parsed.user !== 'object') {
+        return;
+      }
+      parsed.user.company_status = status;
+      localStorage.setItem(STORAGE_KEYS.TOKEN_OBJ, JSON.stringify(parsed));
+    } catch {
+      // ignore corrupt token payloads
+    }
   }
 }

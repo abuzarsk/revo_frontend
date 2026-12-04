@@ -215,11 +215,8 @@ export class SignupComponent implements OnInit {
   protected readonly year = new Date().getFullYear();
 
   protected get overlayPrimaryActionLabel(): string {
-    if (this.isCompanyPendingOverlay && this.hasSignupSession) {
-      return 'Continue as user';
-    }
     if (this.isCompanyPendingOverlay) {
-      return 'Login';
+      return 'Login as company';
     }
     return this.hasSignupSession ? 'Go to dashboard' : 'Go to login';
   }
@@ -236,7 +233,7 @@ export class SignupComponent implements OnInit {
 
   protected get overlayMessage(): string {
     if (this.isCompanyPendingOverlay) {
-      return 'We will update you once your company is verified. Meanwhile you can use the account as a normal user.';
+      return 'You can sign in as a company now. The workspace stays closed until a super admin accepts the request.';
     }
     if (this.hasSignupSession) {
       return 'Your account is ready. You can continue to your dashboard now.';
@@ -480,7 +477,8 @@ export class SignupComponent implements OnInit {
         if (this.isSignupSuccessful(res)) {
           this.submitted = false;
           const isCompanySignup = this.type === ENTITY_TYPES.COMPANY;
-          this.hasSignupSession = this.persistSignupSession(res, isCompanySignup);
+          // Keep company role from signup; workspace stays locked until admin verifies.
+          this.hasSignupSession = this.persistSignupSession(res, false);
           this.openSuccessOverlay(isCompanySignup);
           this.cdr.detectChanges();
           return;

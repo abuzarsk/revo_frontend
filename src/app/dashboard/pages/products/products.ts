@@ -13,10 +13,14 @@ import {
   showingTo,
 } from './products-pagination.model';
 import { promptPromoteLess } from '../../promote-less';
+import {
+  PromoteOverlay,
+  PromoteOverlayResult,
+} from '../../promote-overlay/promote-overlay';
 
 @Component({
   selector: 'app-products',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, PromoteOverlay],
   templateUrl: './products.html',
   styleUrl: './products.css',
 })
@@ -25,6 +29,9 @@ export class Products {
   @ViewChild('photoInput') photoInput?: ElementRef<HTMLInputElement>;
 
   showForm = false;
+  promoteOverlayOpen = false;
+  promoteOverlaySubmitting = false;
+  promoteTarget: any = null;
   productForm: FormGroup;
   photoFile: File | null = null;
   photoPreview: string | null = null;
@@ -710,28 +717,92 @@ export class Products {
   }
   
   promotedemoteMediatorProduct(product: any, status: number): void {
-    const payload: { product_id: any; status: number; less?: number } = {
+    if (status === 1) {
+      this.promoteTarget = product;
+      this.promoteOverlayOpen = true;
+      this.promoteOverlaySubmitting = false;
+      this.cdr.markForCheck();
+      return;
+    }
+    this.submitMediatorPromotion(product, status);
+  }
+
+  closePromoteOverlay(): void {
+    if (this.promoteOverlaySubmitting) {
+      return;
+    }
+    this.promoteOverlayOpen = false;
+    this.promoteTarget = null;
+    this.cdr.markForCheck();
+  }
+
+  confirmMediatorPromote(result: PromoteOverlayResult): void {
+    if (!this.promoteTarget) {
+      return;
+    }
+    this.submitMediatorPromotion(this.promoteTarget, 1, result);
+  }
+
+  private submitMediatorPromotion(
+    product: any,
+    status: number,
+    promoteFields?: PromoteOverlayResult,
+  ): void {
+    const payload: {
+      product_id: any;
+      status: number;
+      less?: number;
+      googlesheet_url?: string;
+    } = {
       product_id: product.id,
       status,
     };
     if (status === 1) {
-      const less = promptPromoteLess(
-        product.mediator_less ?? product.promote_less ?? product.company_less ?? product.less,
-      );
-      if (less === null) {
+      if (!promoteFields) {
         return;
       }
-      payload.less = less;
+      payload.less = promoteFields.less;
+      if (promoteFields.googlesheet_url) {
+        payload.googlesheet_url = promoteFields.googlesheet_url;
+      }
     }
+
+    this.promoteOverlaySubmitting = true;
     this.apiService.promotedemoteMediatorProduct(this.token, payload).subscribe({
       next: () => {
+        this.promoteOverlayOpen = false;
+        this.promoteTarget = null;
+        this.promoteOverlaySubmitting = false;
         this.getMediatorProducts(this.mediatorCurrentPage);
         this.cdr.markForCheck();
       },
       error: (error: any) => {
+        this.promoteOverlaySubmitting = false;
+        this.cdr.markForCheck();
         alert(error?.error?.message || error?.message || 'Failed to update promotion status.');
       },
     });
+  }
+
+  get promoteOverlayLess(): number | string | null {
+    const product = this.promoteTarget;
+    return (
+      product?.mediator_less ??
+      product?.promote_less ??
+      product?.company_less ??
+      product?.less ??
+      null
+    );
+  }
+
+  get promoteOverlaySheet(): string {
+    const product = this.promoteTarget;
+    return String(
+      product?.mediator_googlesheet_url ??
+        product?.promote_googlesheet_url ??
+        product?.googlesheet_url ??
+        '',
+    );
   }
 
   
