@@ -935,6 +935,7 @@ export class Apiservice {
       sort?: string;
       dateFrom?: string;
       dateTo?: string;
+      id?: string | number;
     },
   ) {
     const params = new URLSearchParams();
@@ -960,9 +961,19 @@ export class Apiservice {
     if (filters?.dateTo) {
       params.set('date_to', filters.dateTo);
     }
+    if (filters?.id != null && String(filters.id) !== '') {
+      params.set('id', String(filters.id));
+    }
 
     return this.http.get(
       `${environment.apiBaseUrl}${environment.apis.orderHistory}?${params.toString()}`,
+      { headers: { Authorization: 'Bearer ' + token } },
+    );
+  }
+
+  getUserOrderHistoryById(token: any, submissionId: string | number) {
+    return this.http.get(
+      `${environment.apiBaseUrl}${environment.apis.orderHistory}/${submissionId}`,
       { headers: { Authorization: 'Bearer ' + token } },
     );
   }

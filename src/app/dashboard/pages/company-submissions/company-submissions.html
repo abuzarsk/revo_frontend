@@ -148,7 +148,7 @@
           <section class="cp-panel cp-detail-card">
             <div class="cp-detail-section__head">
               <h3>Actions</h3>
-              <p>Company review for this submission</p>
+              <p>{{ isMediator ? 'Only the company can accept or reject refunds' : 'Company review for this submission' }}</p>
             </div>
             @if (needsAction(selectedRow()!)) {
               <div class="cp-action-row">

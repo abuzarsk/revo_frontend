@@ -216,20 +216,11 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   }
 
   needsAction(row: SubmissionRow): boolean {
-    if (row.status !== 'under_review') {
-      return false;
-    }
-    const type = row.promoter_type.trim().toLowerCase();
+    // Only the product company can accept/reject — irrespective of who promoted.
     if (this.isMediator) {
-      // Mediator reviews mediator-promoted refunds only.
-      return type === 'mediator' || type === '';
-    }
-    // Company reviews company-promoted refunds only (not mediator-promoted).
-    if (type === 'mediator') {
       return false;
     }
-    // "Company", empty (legacy rows), or Direct channel → company-owned promote.
-    return type === 'company' || type === '' || row.submission_channel.trim().toLowerCase() === 'direct';
+    return row.status === 'under_review';
   }
 
   isViewOnly(row: SubmissionRow): boolean {
@@ -503,6 +494,10 @@ export class CompanySubmissions implements OnInit, OnDestroy {
   }
 
   beginReview(action: 'accept' | 'reject'): void {
+    if (this.isMediator) {
+      this.feedback = 'Only the company can accept or reject refunds.';
+      return;
+    }
     this.pendingAction = action;
     this.reviewRemark = '';
     this.clearReviewImage();
@@ -574,14 +569,10 @@ export class CompanySubmissions implements OnInit, OnDestroy {
     }
 
     this.reviewSubmitting = true;
-    const accept = this.isMediator
-      ? this.api.acceptRefundSubmissionMediator.bind(this.api)
-      : this.api.acceptRefundSubmission.bind(this.api);
-    const reject = this.isMediator
-      ? this.api.rejectRefundSubmissionMediator.bind(this.api)
-      : this.api.rejectRefundSubmission.bind(this.api);
     const request =
-      this.pendingAction === 'accept' ? accept(this.token, payload) : reject(this.token, payload);
+      this.pendingAction === 'accept'
+        ? this.api.acceptRefundSubmission(this.token, payload)
+        : this.api.rejectRefundSubmission(this.token, payload);
 
     request.subscribe({
       next: () => {

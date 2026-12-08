@@ -682,7 +682,8 @@ export class ProductDetails implements OnInit, OnDestroy {
   }
 
   get showRefundReviewColumn(): boolean {
-    return this.isCompany || this.isMediator;
+    // Only the product company can accept/reject refunds.
+    return this.isCompany;
   }
 
   getRefundAcceptStatus(s: {
@@ -788,9 +789,6 @@ export class ProductDetails implements OnInit, OnDestroy {
     refund_submission_count?: unknown;
     refund_accept_status?: unknown;
     refund_submission_id?: unknown;
-    promoter_type?: unknown;
-    promoted_by_type?: unknown;
-    submission_channel?: unknown;
   }): boolean {
     const hasRefund =
       this.getRefundSubmissionCount(s) >= 1 ||
@@ -798,40 +796,8 @@ export class ProductDetails implements OnInit, OnDestroy {
     if (!this.showRefundReviewColumn || !hasRefund) {
       return false;
     }
-    if (!this.isOwnPromotion(s)) {
-      return false;
-    }
     const status = this.getRefundAcceptStatus(s);
     return status !== 1 && status !== 2;
-  }
-
-  /** Accept/reject only when this login promoted the submission. */
-  isOwnPromotion(s: {
-    promoter_type?: unknown;
-    promoted_by_type?: unknown;
-    submission_channel?: unknown;
-    promoted_by_name?: { type?: unknown } | null;
-  }): boolean {
-    const nestedType = s?.promoted_by_name && typeof s.promoted_by_name === 'object'
-      ? s.promoted_by_name.type
-      : '';
-    const type = String(s?.promoter_type ?? s?.promoted_by_type ?? nestedType ?? '')
-      .trim()
-      .toLowerCase();
-    const channel = String(s?.submission_channel ?? '')
-      .trim()
-      .toLowerCase();
-    if (this.isCompany) {
-      if (type === 'mediator') {
-        return false;
-      }
-      // Company promote, Direct channel, or legacy rows with empty promoter type.
-      return type === 'company' || type === '' || channel === 'direct';
-    }
-    if (this.isMediator) {
-      return type === 'mediator';
-    }
-    return false;
   }
 
   isRefundReviewUpdating(s: { id?: string | number }): boolean {
@@ -943,12 +909,8 @@ export class ProductDetails implements OnInit, OnDestroy {
     this.refundReviewSubmitting = true;
     const api$ =
       action === 'accept'
-        ? this.isMediator
-          ? this.apiService.acceptRefundSubmissionMediator(this.token, payload)
-          : this.apiService.acceptRefundSubmission(this.token, payload)
-        : this.isMediator
-          ? this.apiService.rejectRefundSubmissionMediator(this.token, payload)
-          : this.apiService.rejectRefundSubmission(this.token, payload);
+        ? this.apiService.acceptRefundSubmission(this.token, payload)
+        : this.apiService.rejectRefundSubmission(this.token, payload);
 
     api$.subscribe({
       next: () => {

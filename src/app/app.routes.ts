@@ -71,6 +71,7 @@ export const routes: Routes = [
       { path: 'bank-upi', component: BankUpi },
       { path: 'order-history', component: OrderHistory },
       { path: 'my-submissions', component: MySubmissions },
+      { path: 'my-submissions/:id', component: MySubmissions },
       { path: 'notifications', component: Notifications },
       { path: 'messages', component: Messages },
       { path: 'submissions', component: CompanySubmissions },
